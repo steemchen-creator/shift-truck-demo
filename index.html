@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>迅驰大车替班 · 双端演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#18273a;font:16px/1.5 system-ui,sans-serif}header{background:#102236;color:white;padding:32px 20px 46px}header>div,main{max-width:580px;margin:auto}header small{color:#b8c9d8}h1{margin:4px 0;font-size:32px}h2{margin:0 0 12px;font-size:21px}h3,p{margin:0 0 8px}main{padding:0 16px 40px;margin-top:-26px}nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:white;border-radius:14px;padding:6px;margin-bottom:16px;box-shadow:0 3px 18px #10223616}button,input,select{font:inherit;border-radius:9px;min-height:44px}button{border:0;padding:9px 15px;background:#e8eef5;color:#18273a;cursor:pointer}button[aria-pressed=true],button.primary{background:#ffc457;color:#251800;font-weight:700}section,article{background:white;border-radius:14px;padding:16px;margin-bottom:12px}section[hidden]{display:none}label{display:block;font-size:14px;font-weight:650;margin-bottom:10px}input,select{display:block;width:100%;border:1px solid #bac7d4;background:white;padding:7px 10px;color:#18273a}.muted{color:#4c6075;font-size:14px}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.price{font-size:25px;font-weight:800;white-space:nowrap}.status{font-weight:700;color:#235a55}.notice{min-height:24px;color:#24544d;margin-bottom:10px;font-size:14px}.options{display:grid;grid-template-columns:1fr 1fr;gap:10px}.check{display:flex;align-items:center;gap:8px}.check input{width:20px;min-height:20px}
+</style>
+<header><div><small>A2 / B2 商用货车</small><h1>迅驰大车替班</h1><small>双端交互演示 · 示例数据，操作仅在本页生效</small></div></header>
+<main>
+<nav aria-label="切换演示身份"><button id="owner" aria-pressed="true">车主端</button><button id="driver" aria-pressed="false">司机端</button></nav>
+<section id="publish">
+<h2>发布替班订单</h2>
+<form id="order-form">
+<label>车辆<select name="truck"><option>13 米半挂 · A2</option><option>9.6 米厢货 · B2</option></select></label>
+<div class="options"><label>出发地<input name="from" value="临沂示例物流园" required maxlength="30"></label><label>目的地<input name="to" value="苏州示例物流园" required maxlength="30"></label></div>
+<div class="options"><label>驾驶模式<select name="mode"><option>单驾</option><option>双驾</option></select></label><label>替班报价（元）<input name="price" type="number" value="900" min="1" max="99999" required></label></div>
+<label class="check"><input name="insurance" type="checkbox" checked>随单意外险（演示 ¥15 / 天）</label>
+<button class="primary" type="submit">模拟托管并发布</button>
+</form>
+</section>
+<p id="notice" class="notice" role="status"></p>
+<h2 id="orders-title">我的订单</h2>
+<div id="orders"></div>
+<template id="card"><article><div class="row"><h3 class="route"></h3><span class="price"></span></div><p class="muted details"></p><p class="status"></p><p class="muted hint"></p><button class="primary" hidden></button></article></template>
+</main>
+<script>
+const stages = [
+  {label:'待司机抢单', role:'driver', action:'模拟认证并抢单'},
+  {label:'待车主确认', role:'owner', action:'确认司机并模拟签约'},
+  {label:'待发车存证', role:'driver', action:'模拟发车存证', hint:'现场拍摄 4 张照片和 10 秒视频'},
+  {label:'已发车 · 待还车存证', role:'driver', action:'模拟还车存证', hint:'现场拍摄 4 张照片和 10 秒视频'},
+  {label:'待车主验收', role:'owner', action:'验收并模拟结算'},
+  {label:'已结算', hint:'示例司机尚未满足免冻结条件，最多暂扣 ¥300 进入 15 天违章观察期。'}
+];
+const orders = [{from:'济南示例物流园',to:'南京示例物流园',truck:'13 米半挂 · A2',mode:'单驾',price:880,insurance:true,stage:0}];
+let role = location.hash === '#driver' ? 'driver' : 'owner';
+const publish = document.querySelector('#publish');
+const list = document.querySelector('#orders');
+const notice = document.querySelector('#notice');
+const template = document.querySelector('#card');
+function render() {
+  publish.hidden = role !== 'owner';
+  document.querySelector('#orders-title').textContent = role === 'owner' ? '我的订单' : '抢单与履约';
+  for (const id of ['owner','driver']) document.getElementById(id).setAttribute('aria-pressed',id === role);
+  list.replaceChildren();
+  for (const order of orders) {
+    const stage = stages[order.stage];
+    const card = template.content.cloneNode(true);
+    card.querySelector('.route').textContent = order.from + ' → ' + order.to;
+    card.querySelector('.price').textContent = '¥' + order.price;
+    card.querySelector('.details').textContent = [order.truck,order.mode,order.insurance ? '含演示意外险' : '未选意外险'].join(' / ');
+    card.querySelector('.status').textContent = stage.label;
+    card.querySelector('.hint').textContent = stage.hint || '';
+    const button = card.querySelector('button');
+    if (stage.role === role) {
+      button.hidden = false;
+      button.textContent = stage.action;
+      button.onclick = () => {
+        order.stage++;
+        notice.textContent = '订单已更新：' + stages[order.stage].label;
+        render();
+      };
+    }
+    list.append(card);
+  }
+}
+for (const id of ['owner','driver']) {
+  document.getElementById(id).onclick = () => {
+    role = id;
+    history.replaceState(null,'','#' + role);
+    notice.textContent = '';
+    render();
+  };
+}
+document.querySelector('#order-form').onsubmit = event => {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  const from = data.get('from').trim(), to = data.get('to').trim();
+  if (!from || !to) {
+    notice.textContent = '请填写出发地和目的地。';
+    return;
+  }
+  orders.unshift({from,to,truck:data.get('truck'),mode:data.get('mode'),price:Number(data.get('price')),insurance:data.has('insurance'),stage:0});
+  notice.textContent = '订单已发布，切换到司机端即可抢单。';
+  render();
+};
+render();
+</script>
+</html>
