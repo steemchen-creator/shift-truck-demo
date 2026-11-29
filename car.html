@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大车替班 · 交互式移动端原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --freight-charcoal: #0f172a;
+      --freight-slate: #1e293b;
+      --freight-orange: #f97316;
+      --freight-orange-dark: #ea580c;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Noto Sans SC', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    /* 隐藏滚动条但保留滚动能力 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .app-layout {
+      width: min(100%, 720px);
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #scrollContainer { min-height: 0; }
+
+    /* 语音播报声波动画 */
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .wave-bar {
+      animation: wavePulse 0.9s infinite ease-in-out;
+      transform-origin: center;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+
+    /* 弹层平滑出现 */
+    @keyframes sheetUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .sheet-animate {
+      animation: sheetUp 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+  <main id="phoneApp" class="app-layout">
+      <header class="bg-slate-900 text-white px-4 py-3 shrink-0 select-none z-20">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center font-extrabold text-sm shadow">
+              替
+            </div>
+            <div class="truncate">
+              <div class="text-sm font-bold tracking-tight truncate flex items-center gap-1.5">
+                <span id="headerTitle">大车替班</span>
+                <span id="rolePill" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-orange-400 border border-orange-500/30 font-semibold">
+                  访客模式
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 模拟微信小程序右上角胶囊按钮 -->
+          <div class="flex items-center bg-slate-800/90 border border-slate-700 rounded-full px-2.5 py-1 gap-2.5 shrink-0">
+            <button onclick="openRoleSwitcher()" title="切换身份" class="text-xs text-slate-200 hover:text-orange-400 font-medium">
+              切换
+            </button>
+            <span class="w-px h-3 bg-slate-600"></span>
+            <button onclick="jumpTo('login')" title="返回登录分流" class="text-xs text-orange-400 hover:text-orange-300 font-bold">
+              ●
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 全局浮动提示 Toast -->
+      <div id="toastBanner" class="hidden fixed md:absolute top-20 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[360px] pointer-events-none">
+        <div id="toastContent" class="bg-slate-900/95 text-white border border-orange-500/50 shadow-2xl rounded-2xl px-4 py-3 text-xs font-medium flex items-center gap-2.5 backdrop-blur-md">
+          <span class="text-orange-400 text-base">🔔</span>
+          <span id="toastText" class="leading-snug"></span>
+        </div>
+      </div>
+
+      <!-- 主内容滚动区域 -->
+      <div id="scrollContainer" class="flex-1 overflow-y-auto no-scrollbar pb-24 relative">
+        <!-- 动态视图渲染挂载点 -->
+        <div id="viewRoot" class="p-3.5 space-y-3.5"></div>
+      </div>
+
+      <!-- 底部 Tab 导航栏（登录页隐藏，车主端/司机端显示） -->
+      <nav id="bottomNav" class="hidden bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 shrink-0 z-20">
+        <div id="navTabs" class="grid grid-cols-3 gap-1"></div>
+      </nav>
+
+      <!-- 模态弹层容器 -->
+      <div id="modalBackdrop" class="hidden fixed md:absolute inset-0 bg-slate-950/70 backdrop-blur-[2px] z-40 flex items-end sm:items-center justify-center p-0 sm:p-3">
+        <div id="modalCard" class="sheet-animate bg-white w-full max-h-[88vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl border border-slate-100"></div>
+      </div>
+    </main>
+
+  <script>
+    /**
+     * =====================================================================
+     * 大车替班 MVP 交互式原型 - 状态管理与视图渲染引擎
+     * =====================================================================
+     */
+
+    // 初始全局状态
+    const DEFAULT_STATE = {
+      screen: 'login',         // 'login' | 'owner' | 'driver'
+      ownerTab: 'home',        // 'home' | 'orders' | 'mine'
+      driverTab: 'hall',       // 'hall' | 'trip' | 'wallet'
+      isLoggedIn: false,
+      userPhone: '138****8821',
+      role: 'guest',           // 'guest' | 'owner' | 'driver'
+      driverVerified: false,   // 双证 + 人脸活体认证状态
+      driverOnline: true,      // 司机听单开关
+      speechEnabled: true,     // 语音播报开关
+      driverFilter: 'all',     // 'all' | 'A2' | 'B2' | 'short' | 'long'
+      completedOrdersCount: 3, // 满5单且0违章享免违章押金冻结
+      creditScore: 100,
+      walletBalance: 1680,     // 可提现余额（元）
+      depositLocked: 300,      // 15天违章观察金冻结（元）
+      depositCountdownDays: 12,
+      escrowBalance: 4500,     // 车主托管账户余额（元）
+      ownerOrderTab: 'all',    // 'all' | 'pending' | 'handover' | 'transit' | 'done'
+
+      // 车主车辆库
+      vehicles: [
+        { id: 'v1', plate: '粤B·8839挂', model: '13米高栏半挂', gearbox: '法士特12档', tag: 'A2准驾' },
+        { id: 'v2', plate: '粤B·5109冷', model: '9.6米冷藏货车', gearbox: '重汽手动', tag: 'B2准驾' },
+        { id: 'v3', plate: '粤A·2048厢', model: '4.2米厢式货车', gearbox: '自动挡', tag: 'B2/C1' }
+      ],
+
+      // 平台推荐替班司机库
+      drivers: [
+        {
+          id: 'd1', name: '陈建国', license: 'A2', years: 11, truckExp: '13米半挂 8年',
+          orders: 42, rating: '4.98', violations: 0, tags: ['法士特熟练', '不费油', '准时守信'],
+          status: '可立即接单'
+        },
+        {
+          id: 'd2', name: '李志强', license: 'A2', years: 7, truckExp: '17.5米/13米 5年',
+          orders: 19, rating: '4.92', violations: 0, tags: ['跨省长途', '懂车况', '包卸货协助'],
+          status: '可立即接单'
+        },
+        {
+          id: 'd3', name: '周文华', license: 'B2', years: 9, truckExp: '9.6米冷藏/高栏 7年',
+          orders: 31, rating: '4.95', violations: 0, tags: ['冷链经验', '夜间稳健', '零爽约'],
+          status: '可立即接单'
+        }
+      ],
+
+      // 核心替班订单列表
+      orders: [
+        {
+          id: 'ORD-20261129-01',
+          title: '13米高栏半挂 · 替班一趟',
+          licenseReq: 'A2',
+          typeTag: 'long',
+          route: '华南物流园 → 湖南长沙红星市场',
+          schedule: '明早 06:30 出发 · 预计 1.5 天',
+          payType: '一口价包干',
+          amount: 950,
+          insuranceIncluded: true,
+          escrowPaid: true,
+          status: 'pending', // 'pending' | 'handover' | 'transit' | 'done'
+          applicants: ['陈建国', '李志强'],
+          assignedDriver: null,
+          agreementSigned: false,
+          preCheckDone: false,
+          postCheckDone: false,
+          extraExpenses: [],
+          remarks: '拉百货建材，需会开法士特12档，路桥实报实销。'
+        },
+        {
+          id: 'ORD-20261129-02',
+          title: '9.6米冷藏货车 · 日结替班',
+          licenseReq: 'B2',
+          typeTag: 'short',
+          route: '农产品批发中心 → 东莞冷链仓（往返）',
+          schedule: '今日 14:00 出发 · 当日往返',
+          payType: '日结现付',
+          amount: 520,
+          insuranceIncluded: true,
+          escrowPaid: true,
+          status: 'handover',
+          applicants: ['周文华'],
+          assignedDriver: '周文华',
+          agreementSigned: true,
+          preCheckDone: true, // 司机已拍4图+10秒视频，等车主确认交车
+          postCheckDone: false,
+          extraExpenses: [],
+          remarks: '厢温设定 -18℃，出发前请核对冷机运转与油量。'
+        },
+        {
+          id: 'ORD-20261129-03',
+          title: '13米半挂 · 跨省干线替班',
+          licenseReq: 'A2',
+          typeTag: 'long',
+          route: '华南物流园 → 江西南昌传化公路港',
+          schedule: '运输中 · 距目的地 140km',
+          payType: '一口价包干',
+          amount: 1100,
+          insuranceIncluded: true,
+          escrowPaid: true,
+          status: 'transit',
+          applicants: ['陈建国'],
+          assignedDriver: '陈建国',
+          agreementSigned: true,
+          preCheckDone: true,
+          postCheckDone: false,
+          extraExpenses: [
+            { id: 'exp1', label: '服务区压车超时费（超2小时）', amount: 60, status: 'pending_owner' }
+          ],
+          remarks: '注意服务区休息，满4小时系统自动语音防疲劳提醒。'
+        },
+        {
+          id: 'ORD-20261128-09',
+          title: '4.2米厢式货车 · 同城短驳替班',
+          licenseReq: 'B2',
+          typeTag: 'short',
+          route: '白云仓储园 → 深圳宝安分拨中心',
+          schedule: '昨日已完成交车验收',
+          payType: '日结现付',
+          amount: 420,
+          insuranceIncluded: true,
+          escrowPaid: true,
+          status: 'done',
+          applicants: ['周文华'],
+          assignedDriver: '周文华',
+          agreementSigned: true,
+          preCheckDone: true,
+          postCheckDone: true,
+          extraExpenses: [],
+          remarks: '已完工结算，进入15天违章观察期。',
+          invoiced: false
+        }
+      ],
+
+      // 司机当前进行中的行程（用于“我的行程”页面演示）
+      activeDriverTrip: {
+        orderId: 'ORD-20261129-02',
+        route: '农产品批发中心 → 东莞冷链仓（往返）',
+        vehicle: '粤B·5109冷 · 9.6米冷藏车',
+        payText: '520元 · 日结现付',
+        drivingHours: 3.6,
+        preCheckPhotos: {
+          front: false,
+          tires: false,
+          dashboard: false,
+          video10s: false
+        },
+        postCheckDone: false,
+        submittedExpenses: []
+      }
+    };
+
+    let state = structuredClone(DEFAULT_STATE);
+    let toastTimer = null;
+
+    // 持久化到 localStorage（方便刷新保留体验，也可一键重置）
+    function saveState() {
+      try {
+        localStorage.setItem('dache_tiban_prototype_v1', JSON.stringify(state));
+      } catch (e) {
+        // 忽略存储受限异常
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('dache_tiban_prototype_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...structuredClone(DEFAULT_STATE), ...parsed };
+        }
+      } catch (e) {
+        state = structuredClone(DEFAULT_STATE);
+      }
+    }
+
+
+    // 提示消息
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastText');
+      if (!banner || !text) return;
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2800);
+    }
+
+    // 模态框控制
+    function openModal(htmlContent) {
+      const backdrop = document.getElementById('modalBackdrop');
+      const card = document.getElementById('modalCard');
+      card.innerHTML = htmlContent;
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      backdrop.classList.add('hidden');
+    }
+
+    // 点击遮罩层空白处关闭弹层
+    document.getElementById('modalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modalBackdrop') {
+        closeModal();
+      }
+    });
+
+    // 跳转屏幕
+    function jumpTo(screenName) {
+      state.screen = screenName;
+      if (screenName === 'owner') state.role = 'owner';
+      if (screenName === 'driver') state.role = 'driver';
+      saveState();
+      render();
+      document.getElementById('scrollContainer').scrollTop = 0;
+    }
+
+    function quickSwitchToOwner() {
+      state.isLoggedIn = true;
+      state.role = 'owner';
+      state.screen = 'owner';
+      state.ownerTab = 'home';
+      saveState();
+      render();
+      showToast('已切换至【车主 / 物流老板】视角');
+    }
+
+    function quickSwitchToDriver() {
+      state.isLoggedIn = true;
+      state.role = 'driver';
+      state.screen = 'driver';
+      state.driverTab = 'hall';
+      saveState();
+      render();
+      showToast('已切换至【替班司机】视角');
+    }
+
+    // 顶部“切换”按钮弹窗
+    function openRoleSwitcher() {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-slate-900">切换使用身份</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+          </div>
+          <p class="text-xs text-slate-500">许多大车司机与个体车主拥有双重身份，可在平台随时一键切换：</p>
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="closeModal(); quickSwitchToOwner();" class="p-3.5 rounded-2xl border-2 ${state.role === 'owner' ? 'border-orange-500 bg-orange-50' : 'border-slate-200 bg-white'} text-left transition">
+              <div class="text-2xl mb-1.5">🚛</div>
+              <div class="font-bold text-sm text-slate-900">车主 / 老板</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">发替班单、买单日险、验车结算</div>
+            </button>
+            <button onclick="closeModal(); quickSwitchToDriver();" class="p-3.5 rounded-2xl border-2 ${state.role === 'driver' ? 'border-orange-500 bg-orange-50' : 'border-slate-200 bg-white'} text-left transition">
+              <div class="text-2xl mb-1.5">🧑‍✈️</div>
+              <div class="font-bold text-sm text-slate-900">替班司机</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">语音听单、拍照存证、运费秒提</div>
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    // 登录与分流处理
+    function simulateWeChatLogin(targetRoleAfterLogin) {
+      state.isLoggedIn = true;
+      state.role = targetRoleAfterLogin || 'owner';
+      state.screen = state.role;
+      saveState();
+      render();
+      showToast(`微信快捷登录成功（${state.userPhone}）`);
+    }
+
+    function enterGuestMode(preferredRole) {
+      state.isLoggedIn = false;
+      state.role = preferredRole || 'owner';
+      state.screen = preferredRole || 'owner';
+      saveState();
+      render();
+      showToast('已进入游客浏览模式，发单/抢单时将提示登录');
+    }
+
+    // 检查是否需要触发登录
+    function requireLogin(callback) {
+      if (!state.isLoggedIn) {
+        openModal(`
+          <div class="space-y-4 text-center">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-2xl">🔐</div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">请先完成微信快捷登录</h3>
+              <p class="text-xs text-slate-500 mt-1">绑定手机号后即可托管运费、签署电子协议及接收完工到账提醒。</p>
+            </div>
+            <button onclick="closeModal(); state.isLoggedIn = true; saveState(); (${callback.toString()})(); render();" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition">
+              微信手机号一键登录
+            </button>
+            <button onclick="closeModal()" class="w-full py-2 text-xs text-slate-500">暂不登录，继续浏览</button>
+          </div>
+        `);
+        return false;
+      }
+      callback();
+      return true;
+    }
+
+    /**
+     * =====================================================================
+     * 1. 登录与身份分流页渲染
+     * =====================================================================
+     */
+    function renderLoginScreen() {
+      return `
+        <div class="space-y-4 pt-1">
+          <!-- 顶部品牌与信任背书 -->
+          <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white p-5 relative overflow-hidden shadow-lg">
+            <div class="absolute -right-6 -top-6 w-32 h-32 rounded-full bg-orange-500/20 blur-xl"></div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[11px] font-semibold mb-3">
+              <span>🛡️</span> 实名双证验真 · 运费平台秒结
+            </div>
+            <h2 class="text-2xl font-extrabold tracking-tight leading-snug">
+              大车临时缺人？<br/>
+              <span class="text-orange-400">找靠谱替班，就上大车替班</span>
+            </h2>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+              专注 A2半挂 / B2货车替班撮合。支持平台全款托管、单日替班驾乘险、4图+10秒视频交接存证。
+            </p>
+
+            <!-- 实时成交动态条 -->
+            <div class="mt-4 bg-slate-950/70 border border-slate-700/80 rounded-xl px-3 py-2 flex items-center gap-2 text-[11px] text-slate-200">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <span class="truncate">刚刚 陈师傅（A2）接单 13米高栏往返，运费 950 元已托管</span>
+            </div>
+          </div>
+
+          <!-- 身份分流卡片 -->
+          <div class="space-y-2.5">
+            <div class="text-xs font-bold text-slate-700 px-1">选择您的身份进入：</div>
+
+            <button onclick="simulateWeChatLogin('owner')" class="w-full text-left p-4 rounded-2xl bg-white border-2 border-orange-500/80 hover:border-orange-600 shadow-sm hover:shadow-md transition flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-orange-500 text-white flex items-center justify-center text-2xl shrink-0 shadow">
+                  🚛
+                </div>
+                <div>
+                  <div class="text-base font-extrabold text-slate-900">我是车主 / 物流老板</div>
+                  <div class="text-xs text-slate-500 mt-0.5">极速发单找司机 · 默认含单日替班险 · 电子协议</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-orange-500 text-white text-xs font-bold shrink-0">一键进</span>
+            </button>
+
+            <button onclick="simulateWeChatLogin('driver')" class="w-full text-left p-4 rounded-2xl bg-white border border-slate-200 hover:border-slate-900 shadow-sm hover:shadow-md transition flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-slate-900 text-orange-400 flex items-center justify-center text-2xl shrink-0">
+                  🧑‍✈️
+                </div>
+                <div>
+                  <div class="text-base font-extrabold text-slate-900">我是替班司机</div>
+                  <div class="text-xs text-slate-500 mt-0.5">语音听单抢好活 · 完工秒到账 · 满5单免违章押金</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shrink-0">去抢单</span>
+            </button>
+          </div>
+
+          <!-- 游客先逛逛入口 -->
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-between gap-2">
+            <div class="text-xs text-slate-600">
+              <span class="font-bold text-slate-800">不想马上登录？</span> 可先浏览实时活源与司机库
+            </div>
+            <button onclick="enterGuestMode('driver')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold shrink-0 transition">
+              游客先看活 →
+            </button>
+          </div>
+
+          <p class="text-[11px] text-center text-slate-400 px-4 leading-relaxed">
+            登录即代表同意《大车替班平台服务协议》《替班违章与车况交接规则》及《隐私保护指引》。
+          </p>
+        </div>
+      `;
+    }
+
+    /**
+     * =====================================================================
+     * 2. 车主 / 物流老板端渲染（找替班 / 订单 / 我的）
+     * =====================================================================
+     */
+    function renderOwnerScreen() {
+      if (state.ownerTab === 'home') return renderOwnerHome();
+      if (state.ownerTab === 'orders') return renderOwnerOrders();
+      return renderOwnerMine();
+    }
+
+    function renderOwnerHome() {
+      const selectedVehicle = state.vehicles[0];
+      return `
+        <div class="space-y-3.5">
+          <!-- 园区实时在线司机看板 -->
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 flex items-center justify-between gap-2 shadow">
+            <div>
+              <div class="text-[11px] text-orange-400 font-semibold">📍 华南物流园 · 实时替班运力</div>
+              <div class="text-sm font-extrabold mt-0.5">
+                当前在线 <span class="text-orange-400 text-base">86</span> 名认证司机
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">A2半挂 49人 · B2货车 37人 · 平均抢单 6 分钟</div>
+            </div>
+            <button onclick="openInviteBossModal()" class="px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shrink-0 shadow">
+              邀同行领券
+            </button>
+          </div>
+
+          <!-- 极速发单卡片 -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+                <span class="w-2 h-5 rounded-full bg-orange-500 inline-block"></span>
+                极速发布替班需求
+              </h2>
+              <span class="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-semibold">
+                首单免服务费
+              </span>
+            </div>
+
+            <!-- 车辆选择（默认选车辆库首辆，支持切换） -->
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">选择替班车辆（来自车辆库）</label>
+              <select id="ownerVehicleSelect" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-orange-500">
+                ${state.vehicles.map(v => `
+                  <option value="${v.id}">${v.plate} · ${v.model}（${v.gearbox} / ${v.tag}）</option>
+                `).join('')}
+              </select>
+            </div>
+
+            <!-- 路线与时间 -->
+            <div class="grid grid-cols-1 gap-2">
+              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <input id="ownerOriginInput" type="text" value="华南物流园" class="bg-transparent text-xs font-semibold text-slate-800 w-full focus:outline-none" placeholder="出发地" />
+                <span class="text-slate-300">→</span>
+                <span class="w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
+                <input id="ownerDestInput" type="text" value="广西南宁沙井物流中心" class="bg-transparent text-xs font-semibold text-slate-800 w-full focus:outline-none" placeholder="目的地" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="ownerTimeInput" type="text" value="明早 07:00 出发 · 2天" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-orange-500" />
+                <input id="ownerPayInput" type="number" value="980" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-extrabold text-orange-600 focus:outline-none focus:border-orange-500" placeholder="运费报价(元)" />
+              </div>
+            </div>
+
+            <!-- 默认勾选单日替班驾乘险 -->
+            <div class="p-3 rounded-2xl bg-orange-50/80 border border-orange-200/80 flex items-start justify-between gap-2">
+              <label class="flex items-start gap-2 cursor-pointer select-none">
+                <input id="ownerInsuranceCheckbox" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-orange-500 rounded" />
+                <div>
+                  <div class="text-xs font-extrabold text-slate-900">
+                    单日替班驾乘意外险 <span class="text-orange-600">（15元/天）</span>
+                  </div>
+                  <div class="text-[11px] text-slate-600 leading-snug mt-0.5">
+                    平台下单专享，随电子替班协议生效；私下雇佣无此保单保障。
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <button onclick="handlePublishOwnerOrder()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-extrabold text-sm shadow-lg shadow-orange-500/25 transition active:scale-[0.99]">
+              托管运费并发布替班单
+            </button>
+          </div>
+
+          <!-- 附近认证替班司机推荐 -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-sm font-extrabold text-slate-900">附近高信誉替班司机</h3>
+              <span class="text-[11px] text-slate-400">双证核验 · 历史0违章</span>
+            </div>
+
+            ${state.drivers.map(d => `
+              <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-11 h-11 rounded-2xl bg-slate-900 text-white font-extrabold flex items-center justify-center text-base shrink-0">
+                      ${d.name.slice(0, 1)}
+                    </div>
+                    <div>
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-extrabold text-sm text-slate-900">${d.name}师傅</span>
+                        <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 text-[10px] font-extrabold">${d.license}证</span>
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">双证已验</span>
+                      </div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">
+                        驾龄 ${d.years} 年 · ${d.truckExp} · 完单 ${d.orders} 趟
+                      </div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-xs font-extrabold text-amber-500">★ ${d.rating}</div>
+                    <div class="text-[10px] text-emerald-600 font-semibold">${d.violations}次违章</div>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                  ${d.tags.map(t => `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-medium"># ${t}</span>`).join('')}
+                </div>
+
+                <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+                  <span class="text-[11px] text-emerald-600 font-semibold">● ${d.status}</span>
+                  <div class="flex gap-2">
+                    <button onclick="simulateVirtualCall('${d.name}师傅')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                      虚拟号通话
+                    </button>
+                    <button onclick="inviteDriverDirectly('${d.name}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold transition">
+                      邀他替班
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOwnerOrders() {
+      const statusLabels = {
+        pending: { text: '待选司机/抢单中', cls: 'bg-amber-100 text-amber-800' },
+        handover: { text: '待确认交车存证', cls: 'bg-orange-100 text-orange-800' },
+        transit: { text: '运输履约中', cls: 'bg-sky-100 text-sky-800' },
+        done: { text: '已完工结算', cls: 'bg-emerald-100 text-emerald-800' }
+      };
+
+      const filtered = state.ownerOrderTab === 'all'
+        ? state.orders
+        : state.orders.filter(o => o.status === state.ownerOrderTab);
+
+      return `
+        <div class="space-y-3">
+          <!-- 状态筛选 Tab -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            ${[
+              ['all', '全部'],
+              ['pending', '待接单'],
+              ['handover', '交接验车'],
+              ['transit', '运输中'],
+              ['done', '完工结算']
+            ].map(([key, label]) => `
+              <button onclick="state.ownerOrderTab = '${key}'; saveState(); render();" class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${state.ownerOrderTab === key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
+                ${label}
+              </button>
+            `).join('')}
+          </div>
+
+          ${filtered.map(order => {
+            const st = statusLabels[order.status] || statusLabels.pending;
+            const pendingExpense = order.extraExpenses.find(e => e.status === 'pending_owner');
+            return `
+              <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-[11px] text-slate-400 font-mono">${order.id}</div>
+                    <div class="text-sm font-extrabold text-slate-900 mt-0.5">${order.title}</div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${st.cls}">${st.text}</span>
+                </div>
+
+                <div class="text-xs text-slate-700 bg-slate-50 rounded-xl p-2.5 space-y-1">
+                  <div class="font-semibold">路线：${order.route}</div>
+                  <div class="text-slate-500 text-[11px]">时间：${order.schedule} · ${order.payType}</div>
+                  <div class="flex items-center justify-between pt-1">
+                    <span class="text-orange-600 font-extrabold text-sm">运费 ¥${order.amount}</span>
+                    <span class="text-[11px] text-emerald-700 font-semibold">
+                      ${order.escrowPaid ? '✓ 已托管' : ''} ${order.insuranceIncluded ? '· ✓ 含单日险' : ''}
+                    </span>
+                  </div>
+                </div>
+
+                ${order.assignedDriver ? `
+                  <div class="flex items-center justify-between text-xs bg-orange-50/70 border border-orange-200/70 rounded-xl px-3 py-2">
+                    <span>指派司机：<strong class="text-slate-900">${order.assignedDriver}师傅</strong>（${order.licenseReq}证）</span>
+                    <button onclick="openAgreementModal('${order.id}')" class="text-orange-600 font-bold underline">协议与保单</button>
+                  </div>
+                ` : `
+                  <div class="text-xs text-slate-600">
+                    已有 <strong class="text-orange-600">${order.applicants.length}</strong> 位司机抢单：${order.applicants.join('、')}
+                  </div>
+                `}
+
+                ${pendingExpense ? `
+                  <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div class="font-bold text-amber-900">途中费用申请：${pendingExpense.label}</div>
+                      <div class="text-[11px] text-amber-700">申请金额：+¥${pendingExpense.amount}</div>
+                    </div>
+                    <button onclick="approveExpense('${order.id}', '${pendingExpense.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-600 text-white font-bold shrink-0">
+                      同意补款
+                    </button>
+                  </div>
+                ` : ''}
+
+                <!-- 订单操作按钮组 -->
+                <div class="flex flex-wrap gap-2 pt-1">
+                  ${order.status === 'pending' ? `
+                    <button onclick="openSelectDriverModal('${order.id}')" class="flex-1 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition">
+                      查看抢单司机并指派
+                    </button>
+                  ` : ''}
+
+                  <button onclick="openCheckProofModal('${order.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+                    4图+10秒视频存证
+                  </button>
+
+                  ${order.status === 'handover' ? `
+                    <button onclick="ownerConfirmHandover('${order.id}')" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                      确认交车 · 开始计费
+                    </button>
+                  ` : ''}
+
+                  ${order.status === 'transit' ? `
+                    <button onclick="ownerCompleteOrder('${order.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold transition">
+                      还车验收 · 确认完工
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderOwnerMine() {
+      const completedList = state.orders.filter(o => o.status === 'done');
+      return `
+        <div class="space-y-3.5">
+          <!-- 老板信息与托管账户 -->
+          <div class="rounded-3xl bg-slate-900 text-white p-4 space-y-3 shadow">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-base font-extrabold">华南鑫达物流车队</div>
+                <div class="text-xs text-slate-400 mt-0.5">个体/企业认证 · ${state.userPhone}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-orange-500/20 text-orange-300 text-[11px] font-bold">VIP车队</span>
+            </div>
+            <div class="bg-slate-800/90 rounded-2xl p-3 flex items-center justify-between">
+              <div>
+                <div class="text-[11px] text-slate-400">运费托管/充值余额</div>
+                <div class="text-xl font-extrabold text-orange-400 mt-0.5">¥ ${state.escrowBalance.toLocaleString()}</div>
+              </div>
+              <button onclick="topUpEscrow()" class="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold">
+                充3000送150
+              </button>
+            </div>
+          </div>
+
+          <!-- 企业增值税专用发票入口（防跳单核心抓手） -->
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-extrabold text-slate-900">🧾 批量开具运输/替班发票</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">已完成 ${completedList.length} 笔合规订单 · 支持增值税专票抵扣</div>
+            </div>
+            <button onclick="openInvoiceModal()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold shrink-0">
+              去开票
+            </button>
+          </div>
+
+          <!-- 车辆库列表 -->
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-slate-900">我的车辆库（${state.vehicles.length}辆）</h3>
+              <button onclick="openAddVehicleModal()" class="text-xs font-bold text-orange-600">+ 添加车辆</button>
+            </div>
+            ${state.vehicles.map(v => `
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                <div>
+                  <span class="font-extrabold text-slate-900">${v.plate}</span>
+                  <span class="text-slate-600 ml-1.5">${v.model}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[10px] font-bold">${v.gearbox}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- 同行裂变卡片 -->
+          <div class="rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 text-white p-4 flex items-center justify-between gap-2 shadow">
+            <div>
+              <div class="text-sm font-extrabold">邀请同行老板，各得 50 元发单券</div>
+              <div class="text-[11px] text-orange-50 mt-0.5">老板群转发立得，可用于抵扣单日替班意外险</div>
+            </div>
+            <button onclick="openInviteBossModal()" class="px-3 py-2 rounded-xl bg-white text-orange-600 text-xs font-extrabold shrink-0">
+              立即邀请
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * =====================================================================
+     * 3. 替班司机端渲染（抢单大厅 / 我的行程 / 钱包与信用）
+     * =====================================================================
+     */
+    function renderDriverScreen() {
+      if (state.driverTab === 'hall') return renderDriverHall();
+      if (state.driverTab === 'trip') return renderDriverTrip();
+      return renderDriverWallet();
+    }
+
+    function renderDriverHall() {
+      const filters = [
+        ['all', '全部活源'],
+        ['A2', 'A2半挂'],
+        ['B2', 'B2货车'],
+        ['short', '同城/短驳'],
+        ['long', '跨省长途']
+      ];
+
+      const ordersList = state.orders.filter(o => {
+        if (o.status === 'done') return false;
+        if (state.driverFilter === 'all') return true;
+        if (state.driverFilter === 'A2' || state.driverFilter === 'B2') return o.licenseReq === state.driverFilter;
+        return o.typeTag === state.driverFilter;
+      });
+
+      return `
+        <div class="space-y-3.5">
+          <!-- 听单大开关 + 语音播报开关 -->
+          <div class="rounded-3xl bg-slate-900 text-white p-4 space-y-3 shadow">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full ${state.driverOnline ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}"></span>
+                  <span class="text-base font-extrabold">${state.driverOnline ? '正在听单中 · 随时抢活' : '已暂停听单（休息中）'}</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1">
+                  ${state.driverVerified ? '✓ 双证与人脸已核验，可抢全部订单' : '⚠️ 尚未完成双证认证，抢单时将引导30秒核验'}
+                </p>
+              </div>
+              <button onclick="toggleDriverOnline()" class="px-4 py-2.5 rounded-2xl font-extrabold text-xs shrink-0 transition ${state.driverOnline ? 'bg-emerald-500 hover:bg-emerald-600 text-slate-950' : 'bg-slate-700 hover:bg-slate-600 text-white'}">
+                ${state.driverOnline ? '听单中' : '点我上线'}
+              </button>
+            </div>
+
+            <!-- 语音播报开关与声波指示 -->
+            <div class="bg-slate-950/75 border border-slate-800 rounded-2xl px-3 py-2 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="flex items-end gap-0.5 h-4 w-5 justify-center">
+                  <span class="w-1 h-full bg-orange-400 rounded-full ${state.speechEnabled && state.driverOnline ? 'wave-bar' : 'opacity-30 h-1.5'}"></span>
+                  <span class="w-1 h-full bg-orange-400 rounded-full ${state.speechEnabled && state.driverOnline ? 'wave-bar' : 'opacity-30 h-2.5'}"></span>
+                  <span class="w-1 h-full bg-orange-400 rounded-full ${state.speechEnabled && state.driverOnline ? 'wave-bar' : 'opacity-30 h-1.5'}"></span>
+                  <span class="w-1 h-full bg-orange-400 rounded-full ${state.speechEnabled && state.driverOnline ? 'wave-bar' : 'opacity-30 h-2'}"></span>
+                </div>
+                <span class="text-xs text-slate-200 font-medium">新单自动语音播报</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="triggerMockSpeechBroadcast()" class="text-[11px] px-2 py-1 rounded-lg bg-slate-800 text-orange-300 font-semibold">
+                  试听播报
+                </button>
+                <button onclick="state.speechEnabled = !state.speechEnabled; saveState(); render();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${state.speechEnabled ? 'bg-orange-500 text-white' : 'bg-slate-800 text-slate-400'}">
+                  ${state.speechEnabled ? '已开' : '已关'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 筛选 Chips -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            ${filters.map(([key, label]) => `
+              <button onclick="state.driverFilter = '${key}'; saveState(); render();" class="px-3 py-1.5 rounded-full text-xs font-extrabold shrink-0 transition ${state.driverFilter === key ? 'bg-orange-500 text-white shadow-sm' : 'bg-white text-slate-700 border border-slate-200'}">
+                ${label}
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- 订单卡片流 -->
+          <div class="space-y-3">
+            ${ordersList.map(o => {
+              const alreadyApplied = o.applicants.includes('当前司机（您）');
+              return `
+                <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-md bg-slate-900 text-orange-400 text-[11px] font-extrabold">${o.licenseReq}准驾</span>
+                        <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold">平台已全款托管</span>
+                        ${o.insuranceIncluded ? `<span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[11px] font-bold">含单日意外险</span>` : ''}
+                      </div>
+                      <h3 class="text-base font-extrabold text-slate-900 mt-1.5">${o.title}</h3>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-xl font-extrabold text-orange-600">¥${o.amount}</div>
+                      <div class="text-[10px] text-slate-500 font-semibold">${o.payType}</div>
+                    </div>
+                  </div>
+
+                  <div class="bg-slate-50 rounded-2xl p-3 space-y-1 text-xs text-slate-700">
+                    <div class="font-bold text-slate-900">🗺️ ${o.route}</div>
+                    <div class="text-slate-500">🕒 ${o.schedule}</div>
+                    <div class="text-slate-600 pt-0.5">📌 ${o.remarks}</div>
+                  </div>
+
+                  <button onclick="handleDriverGrabOrder('${o.id}')" class="w-full py-3.5 rounded-2xl font-extrabold text-sm transition active:scale-[0.99] ${alreadyApplied ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-md shadow-orange-500/20'}">
+                    ${alreadyApplied ? '✓ 已提交抢单申请（等待老板指派）' : '立即抢单'}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDriverTrip() {
+      const trip = state.activeDriverTrip;
+      const photosDoneCount = Object.values(trip.preCheckPhotos).filter(Boolean).length;
+      const allPrePhotosDone = photosDoneCount === 4;
+
+      return `
+        <div class="space-y-3.5">
+          <!-- 当前行程卡片 -->
+          <div class="rounded-3xl bg-slate-900 text-white p-4 space-y-2.5 shadow">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-full bg-orange-500/20 text-orange-300 text-[11px] font-bold">进行中行程</span>
+              <span class="text-xs font-mono text-slate-400">${trip.orderId}</span>
+            </div>
+            <div class="text-base font-extrabold">${trip.route}</div>
+            <div class="text-xs text-slate-300">${trip.vehicle} · <span class="text-orange-400 font-bold">${trip.payText}</span></div>
+
+            <!-- 行程分享 & 防疲劳提醒条 -->
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+              <button onclick="showToast('已生成实时轨迹链接，可一键发给老板或家属微信')" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
+                📍 分享实时行程
+              </button>
+              <button onclick="triggerAntiFatigueAlert()" class="flex-1 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">
+                ⏰ 模拟4小时防疲劳提醒
+              </button>
+            </div>
+          </div>
+
+          <!-- 向导式 4图 + 10秒水印视频 交接存证 -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">发车前“4图+10秒视频”存证</h3>
+                <p class="text-[11px] text-slate-500">现场拍摄自动加时间/定位水印，保护您不被车况刮蹭讹钱</p>
+              </div>
+              <span class="text-xs font-extrabold text-orange-600">${photosDoneCount}/4</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              ${[
+                ['front', '1. 拍车头+车牌'],
+                ['tires', '2. 拍两侧车身与轮胎'],
+                ['dashboard', '3. 拍仪表盘油量/里程'],
+                ['video10s', '4. 录10秒绕车视频']
+              ].map(([key, label]) => {
+                const done = trip.preCheckPhotos[key];
+                return `
+                  <button onclick="capturePreCheckItem('${key}', '${label}')" class="p-3 rounded-2xl border text-left transition ${done ? 'bg-emerald-50 border-emerald-400 text-emerald-900' : 'bg-slate-50 border-slate-200 hover:border-orange-400 text-slate-800'}">
+                    <div class="text-xs font-extrabold">${label}</div>
+                    <div class="text-[10px] mt-1 font-semibold ${done ? 'text-emerald-600' : 'text-orange-600'}">
+                      ${done ? '✓ 已存证（带水印）' : '点此模拟现场拍摄'}
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            ${allPrePhotosDone ? `
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-bold text-center">
+                ✓ 发车前4项存证已全部上传，可随时提交还车结算
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 途中压车/垫付报销 与 完工交车 -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-extrabold text-slate-900">途中费用申报与还车结算</h3>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openDriverExpenseModal()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold">
+                + 申报压车/垫付单据
+              </button>
+              <button onclick="driverSubmitReturnSettlement()" class="py-2.5 px-3 rounded-xl font-extrabold text-xs text-white transition ${trip.postCheckDone ? 'bg-emerald-600' : 'bg-orange-500 hover:bg-orange-600'}">
+                ${trip.postCheckDone ? '✓ 已提交还车结算' : '拍还车照并申请结算'}
+              </button>
+            </div>
+
+            ${trip.submittedExpenses.length > 0 ? `
+              <div class="pt-2 border-t border-slate-100 space-y-1.5">
+                <div class="text-[11px] font-bold text-slate-500">已提交费用单据：</div>
+                ${trip.submittedExpenses.map(item => `
+                  <div class="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl">
+                    <span>${item.title}</span>
+                    <span class="font-extrabold text-orange-600">+¥${item.amount}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDriverWallet() {
+      const exempt = state.completedOrdersCount >= 5 && state.creditScore >= 95;
+      return `
+        <div class="space-y-3.5">
+          <!-- 可提现余额与一键提现 -->
+          <div class="rounded-3xl bg-slate-900 text-white p-4 space-y-3 shadow">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-slate-400">可提现余额（0手续费秒到微信零钱）</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+                信用分 ${state.creditScore} 分
+              </span>
+            </div>
+            <div class="flex items-end justify-between gap-3">
+              <div class="text-3xl font-extrabold text-orange-400">¥ ${state.walletBalance.toLocaleString()}</div>
+              <button onclick="handleDriverWithdraw()" class="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs shadow">
+                一键提现到微信
+              </button>
+            </div>
+          </div>
+
+          <!-- 15天违章观察金 & 满5单免冻结进度 -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-slate-900">15天违章观察金与免押特权</h3>
+              <span class="text-xs font-extrabold text-amber-600">冻结中 ¥${state.depositLocked}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              当前观察期剩余 <strong>${state.depositCountdownDays} 天</strong>，到期无替班违章自动解冻。累计完成 <strong>5 单且0违章</strong>，即可解锁“全额秒到账，0违章冻结金”特权！
+            </p>
+            <div>
+              <div class="flex justify-between text-[11px] font-bold text-slate-700 mb-1">
+                <span>免冻结任务进度</span>
+                <span>${Math.min(state.completedOrdersCount, 5)} / 5 单 ${exempt ? '（已达成）' : ''}</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full bg-orange-500 rounded-full transition-all" style="width: ${Math.min(100, (state.completedOrdersCount / 5) * 100)}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 双证认证状态 + 拉老乡红包 -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-extrabold text-slate-900">双证与人脸核验档案</div>
+              <div class="text-[11px] mt-0.5 ${state.driverVerified ? 'text-emerald-600 font-bold' : 'text-rose-600 font-semibold'}">
+                ${state.driverVerified ? '✓ 身份证 + A2驾驶证 + 从业资格证 + 人脸已通过' : '✕ 尚未完成认证，点击立即上传核验'}
+              </div>
+            </div>
+            <button onclick="openDriverVerifyModal()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0">
+              ${state.driverVerified ? '查看证件' : '去认证'}
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 text-white p-4 flex items-center justify-between gap-2 shadow">
+            <div>
+              <div class="text-sm font-extrabold">拉老乡司机认证接单，立得 30 元</div>
+              <div class="text-[11px] text-orange-50 mt-0.5">老乡群转发小程序码，对方首单完工双方得奖励</div>
+            </div>
+            <button onclick="showToast('已生成司机专属老乡裂变海报，可转发至车友群')" class="px-3 py-2 rounded-xl bg-white text-orange-600 text-xs font-extrabold shrink-0">
+              领海报
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * =====================================================================
+     * 4. 交互事件处理（车主端 & 司机端）
+     * =====================================================================
+     */
+
+    function handlePublishOwnerOrder() {
+      requireLogin(() => {
+        const selectEl = document.getElementById('ownerVehicleSelect');
+        const origin = (document.getElementById('ownerOriginInput')?.value || '华南物流园').trim();
+        const dest = (document.getElementById('ownerDestInput')?.value || '目的地').trim();
+        const schedule = (document.getElementById('ownerTimeInput')?.value || '尽快出发').trim();
+        const amount = Math.max(100, Number(document.getElementById('ownerPayInput')?.value || 800));
+        const insuranceIncluded = Boolean(document.getElementById('ownerInsuranceCheckbox')?.checked);
+
+        const vehicle = state.vehicles.find(v => v.id === selectEl?.value) || state.vehicles[0];
+        const licenseReq = vehicle.tag.includes('A2') ? 'A2' : 'B2';
+        const typeTag = (origin.includes('同城') || dest.includes('同城') || schedule.includes('当日')) ? 'short' : 'long';
+
+        const newOrder = {
+          id: `ORD-${Date.now().toString().slice(-6)}`,
+          title: `${vehicle.model} · 替班需求`,
+          licenseReq,
+          typeTag,
+          route: `${origin} → ${dest}`,
+          schedule,
+          payType: '一口价包干',
+          amount,
+          insuranceIncluded,
+          escrowPaid: true,
+          status: 'pending',
+          applicants: ['陈建国'],
+          assignedDriver: null,
+          agreementSigned: false,
+          preCheckDone: false,
+          postCheckDone: false,
+          extraExpenses: [],
+          remarks: `车辆 ${vehicle.plate}（${vehicle.gearbox}）${insuranceIncluded ? ' · 已购单日替班险' : ''}`
+        };
+
+        state.orders.unshift(newOrder);
+        saveState();
+        render();
+
+        // 弹出“一键生成微信群急单卡片”
+        openModal(`
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">✓ 运费已托管 · 订单发布成功</span>
+              <button onclick="closeModal()" class="text-slate-400 font-bold">✕</button>
+            </div>
+
+            <div class="rounded-2xl bg-slate-900 text-white p-4 border border-orange-500/40 space-y-2">
+              <div class="text-[11px] text-orange-400 font-bold">🔥 微信群急单卡片预览</div>
+              <div class="text-base font-extrabold">${newOrder.licenseReq}急招 · ${newOrder.title}</div>
+              <div class="text-xs text-slate-300">路线：${newOrder.route}</div>
+              <div class="text-xs text-slate-300">时间：${newOrder.schedule}</div>
+              <div class="text-sm font-extrabold text-orange-400 pt-1">薪资：¥${newOrder.amount}（平台全款担保${newOrder.insuranceIncluded ? ' + 含意外险' : ''}）</div>
+            </div>
+
+            <button onclick="closeModal(); showToast('已复制急单卡片与小程序抢单链接，可粘贴至车队/老乡群')" class="w-full py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-sm">
+              一键生成并转发微信群急单卡片
+            </button>
+          </div>
+        `);
+      });
+    }
+
+    function simulateVirtualCall(driverName) {
+      openModal(`
+        <div class="space-y-4 text-center py-2">
+          <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl">📞</div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">平台虚拟中间号通话中</h3>
+            <p class="text-xs text-slate-500 mt-1">正在呼叫 <strong>${driverName}</strong> · 号码 400-882-****</p>
+            <p class="text-[11px] text-emerald-600 mt-1">成交确认前隐藏双方真实号码，全程通话录音保障权益</p>
+          </div>
+          <button onclick="closeModal(); showToast('通话已结束，可在订单页确认指派司机')" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">
+            挂断通话
+          </button>
+        </div>
+      `);
+    }
+
+    function inviteDriverDirectly(driverName) {
+      requireLogin(() => {
+        const pendingOrder = state.orders.find(o => o.status === 'pending');
+        if (pendingOrder) {
+          pendingOrder.assignedDriver = driverName;
+          pendingOrder.status = 'handover';
+          pendingOrder.agreementSigned = true;
+          saveState();
+          state.ownerTab = 'orders';
+          render();
+          showToast(`已指派 ${driverName}师傅 接单，电子替班协议与保单已生效`);
+        } else {
+          showToast(`已向 ${driverName}师傅 发送替班邀约，请先在首页发布一条新单`);
+        }
+      });
+    }
+
+    function openSelectDriverModal(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      openModal(`
+        <div class="space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-slate-900">选择替班司机并签协议</h3>
+            <button onclick="closeModal()" class="text-slate-400 font-bold">✕</button>
+          </div>
+          <p class="text-xs text-slate-500">确认指派后将自动生成《电子替班协议》并激活单日替班意外险：</p>
+          ${order.applicants.map(name => `
+            <div class="p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-sm font-extrabold text-slate-900">${name}师傅</div>
+                <div class="text-[11px] text-emerald-600 font-semibold">双证核验通过 · 准驾匹配 · 0违章</div>
+              </div>
+              <button onclick="confirmAssignDriver('${order.id}', '${name}')" class="px-3 py-2 rounded-xl bg-orange-500 text-white text-xs font-bold">
+                确认指派
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `);
+    }
+
+    function confirmAssignDriver(orderId, driverName) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.assignedDriver = driverName;
+      order.status = 'handover';
+      order.agreementSigned = true;
+      closeModal();
+      saveState();
+      render();
+      showToast(`已确认指派 ${driverName}师傅，电子协议已签署`);
+    }
+
+    function openAgreementModal(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      openModal(`
+        <div class="space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-slate-900">电子替班协议与保单详情</h3>
+            <button onclick="closeModal()" class="text-slate-400 font-bold text-base">✕</button>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 leading-relaxed text-slate-700">
+            <div><strong>订单编号：</strong>${order.id}</div>
+            <div><strong>替班司机：</strong>${order.assignedDriver || '待指派'}</div>
+            <div><strong>运费托管：</strong>¥${order.amount}（平台担保，完工验收后结算）</div>
+            <div><strong>单日替班险：</strong>${order.insuranceIncluded ? '已投保（保单号 POL-908821，随单生效）' : '未勾选'}</div>
+            <div><strong>违章与车况条款：</strong>发车前与还车后均须完成4图+10秒视频存证；替班期间违章由责任方按交管认定承担，15天观察期无违章自动退还押金。</div>
+          </div>
+          <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold">我知道了</button>
+        </div>
+      `);
+    }
+
+    function openCheckProofModal(orderId) {
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-900">交接车“4图 + 10秒视频”存证档案</h3>
+            <button onclick="closeModal()" class="text-slate-400 font-bold">✕</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="p-3 rounded-xl bg-slate-100 font-semibold text-slate-700">📷 车头与车牌照<br/><span class="text-[10px] text-emerald-600">水印时间/定位已锁定</span></div>
+            <div class="p-3 rounded-xl bg-slate-100 font-semibold text-slate-700">🛞 两侧车身与轮胎胎纹<br/><span class="text-[10px] text-emerald-600">无新增刮蹭/鼓包</span></div>
+            <div class="p-3 rounded-xl bg-slate-100 font-semibold text-slate-700">⛽ 仪表盘油量与里程<br/><span class="text-[10px] text-emerald-600">油量 78% · 里程对齐</span></div>
+            <div class="p-3 rounded-xl bg-slate-900 text-white font-semibold">🎬 10秒绕车环拍视频<br/><span class="text-[10px] text-orange-400">▶ 点击预览存证录像</span></div>
+          </div>
+          <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-orange-500 text-white font-bold text-xs">关闭预览</button>
+        </div>
+      `);
+    }
+
+    function approveExpense(orderId, expenseId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      const exp = order.extraExpenses.find(e => e.id === expenseId);
+      if (exp) {
+        exp.status = 'approved';
+        order.amount += exp.amount;
+      }
+      saveState();
+      render();
+      showToast(`已同意途中费用补款 +¥${exp ? exp.amount : 0}`);
+    }
+
+    function ownerConfirmHandover(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.status = 'transit';
+      order.preCheckDone = true;
+      saveState();
+      render();
+      showToast('已确认交车存证，订单进入【运输履约中】');
+    }
+
+    function ownerCompleteOrder(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.status = 'done';
+      order.postCheckDone = true;
+      state.completedOrdersCount += 1;
+
+      // 司机端资金结算模拟（满5单且0违章免违章押金冻结）
+      const exempt = state.completedOrdersCount >= 5 && state.creditScore >= 95;
+      if (exempt) {
+        state.walletBalance += order.amount;
+        showToast(`已确认完工！司机已享“满5单免冻结”，全额 ¥${order.amount} 秒到账`);
+      } else {
+        const depositPart = Math.min(300, Math.round(order.amount * 0.3));
+        const instantPart = order.amount - depositPart;
+        state.walletBalance += instantPart;
+        state.depositLocked += depositPart;
+        showToast(`已确认完工！运费 ¥${instantPart} 秒结给司机，¥${depositPart} 入15天违章观察金`);
+      }
+      saveState();
+      render();
+    }
+
+    function topUpEscrow() {
+      state.escrowBalance += 3150;
+      saveState();
+      render();
+      showToast('充值成功！到账 ¥3,000 + 赠送 ¥150');
+    }
+
+    function openAddVehicleModal() {
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-900">新增替班车辆到车库</h3>
+            <button onclick="closeModal()" class="text-slate-400 font-bold">✕</button>
+          </div>
+          <input id="newPlateInput" type="text" placeholder="车牌号（如 粤B·9901挂）" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" />
+          <input id="newModelInput" type="text" placeholder="车型（如 17.5米平板半挂）" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+          <input id="newGearInput" type="text" placeholder="变速箱（如 法士特12档）" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+          <button onclick="confirmAddVehicle()" class="w-full py-2.5 rounded-xl bg-orange-500 text-white font-bold text-xs">保存至车辆库</button>
+        </div>
+      `);
+    }
+
+    function confirmAddVehicle() {
+      const plate = (document.getElementById('newPlateInput')?.value || '粤B·9901挂').trim();
+      const model = (document.getElementById('newModelInput')?.value || '17.5米半挂').trim();
+      const gearbox = (document.getElementById('newGearInput')?.value || '法士特12档').trim();
+      state.vehicles.push({
+        id: `v-${Date.now()}`,
+        plate,
+        model,
+        gearbox,
+        tag: model.includes('13米') || model.includes('17.5米') ? 'A2准驾' : 'B2准驾'
+      });
+      closeModal();
+      saveState();
+      render();
+      showToast(`车辆 ${plate} 已加入车辆库`);
+    }
+
+    function openInvoiceModal() {
+      const doneOrders = state.orders.filter(o => o.status === 'done');
+      const total = doneOrders.reduce((acc, o) => acc + o.amount, 0);
+      openModal(`
+        <div class="space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-900">批量申请增值税专用发票</h3>
+            <button onclick="closeModal()" class="text-slate-400 font-bold">✕</button>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+            <div>已勾选完工订单：<strong>${doneOrders.length} 笔</strong></div>
+            <div>可开票合计金额：<strong class="text-orange-600 text-sm">¥${total}</strong></div>
+            <div class="text-slate-500 text-[11px]">开票类目：*运输服务*替班劳务费（合规进项抵扣）</div>
+          </div>
+          <button onclick="closeModal(); showToast('开票申请已提交，电子/纸质专票将在24小时内开出')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold">
+            确认提交开票申请
+          </button>
+        </div>
+      `);
+    }
+
+    function openInviteBossModal() {
+      openModal(`
+        <div class="space-y-3 text-center">
+          <div class="text-3xl">🎁</div>
+          <h3 class="text-base font-extrabold text-slate-900">同行老板裂变奖励</h3>
+          <p class="text-xs text-slate-500">转发小程序至物流老板群，同行注册并完成首单，双方各得 <strong>50元替班发单券</strong>。</p>
+          <button onclick="closeModal(); showToast('已复制邀请链接与50元红包海报')" class="w-full py-3 rounded-xl bg-orange-500 text-white font-extrabold text-xs">
+            复制同行邀请卡片
+          </button>
+        </div>
+      `);
+    }
+
+    // 司机端交互事件
+    function toggleDriverOnline() {
+      state.driverOnline = !state.driverOnline;
+      saveState();
+      render();
+      showToast(state.driverOnline ? '已上线听单，新订单将实时提醒' : '已切换为休息中，暂停接收新单');
+    }
+
+    function triggerMockSpeechBroadcast() {
+      if (!state.speechEnabled) {
+        showToast('请先开启“新单自动语音播报”开关');
+        return;
+      }
+      showToast('🔊 语音播报：有新单！A2半挂，华南物流园到长沙，一口价950元，平台已全款托管！');
+    }
+
+    function handleDriverGrabOrder(orderId) {
+      requireLogin(() => {
+        if (!state.driverVerified) {
+          openDriverVerifyModal(orderId);
+          return;
+        }
+        const order = state.orders.find(o => o.id === orderId);
+        if (!order) return;
+        if (!order.applicants.includes('当前司机（您）')) {
+          order.applicants.push('当前司机（您）');
+        }
+        saveState();
+        render();
+        showToast(`抢单成功！已向车主提交您的 ${order.licenseReq} 准驾与零违章档案`);
+      });
+    }
+
+    function openDriverVerifyModal(pendingOrderId = null) {
+      openModal(`
+        <div class="space-y-3.5 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-900">30秒极速双证 + 人脸活体认证</h3>
+            <button onclick="closeModal()" class="text-slate-400 font-bold">✕</button>
+          </div>
+          <p class="text-slate-500">老板放车前需核验您的准驾资质与本人出车，防止借证顶替：</p>
+          <div class="space-y-2">
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <span class="font-bold text-slate-800">1. 身份证 + 驾驶证（A2/B2）OCR识别</span>
+              <span class="text-emerald-600 font-bold">模拟已拍</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <span class="font-bold text-slate-800">2. 道路运输从业资格证核验</span>
+              <span class="text-emerald-600 font-bold">模拟已拍</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <span class="font-bold text-slate-800">3. 人脸活体眨眼核验</span>
+              <span class="text-emerald-600 font-bold">模拟通过</span>
+            </div>
+          </div>
+          <button onclick="completeDriverVerify('${pendingOrderId || ''}')" class="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold">
+            一键完成认证并继续抢单
+          </button>
+        </div>
+      `);
+    }
+
+    function completeDriverVerify(pendingOrderId) {
+      state.driverVerified = true;
+      closeModal();
+      saveState();
+      showToast('双证与人脸核验通过！解锁新人免押特权');
+      if (pendingOrderId) {
+        handleDriverGrabOrder(pendingOrderId);
+      } else {
+        render();
+      }
+    }
+
+    function capturePreCheckItem(key, label) {
+      state.activeDriverTrip.preCheckPhotos[key] = true;
+      saveState();
+      render();
+      showToast(`已拍摄【${label}】，自动叠加时间戳与GPS水印`);
+    }
+
+    function triggerAntiFatigueAlert() {
+      showToast('⏰ 防疲劳语音提示：您已连续驾驶接近4小时，请前往前方服务区停车休息至少20分钟！');
+    }
+
+    function openDriverExpenseModal() {
+      openModal(`
+        <div class="space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-900">申报途中压车费 / 垫付单据</h3>
+            <button onclick="closeModal()" class="text-slate-400 font-bold">✕</button>
+          </div>
+          <input id="drvExpTitleInput" type="text" value="装卸压车超时费（超2小时）" class="w-full rounded-xl border border-slate-200 px-3 py-2 font-semibold" />
+          <input id="drvExpAmtInput" type="number" value="60" class="w-full rounded-xl border border-slate-200 px-3 py-2 font-extrabold text-orange-600" />
+          <button onclick="confirmDriverExpense()" class="w-full py-2.5 rounded-xl bg-orange-500 text-white font-bold">提交给车主确认</button>
+        </div>
+      `);
+    }
+
+    function confirmDriverExpense() {
+      const title = (document.getElementById('drvExpTitleInput')?.value || '途中垫付费用').trim();
+      const amount = Math.max(10, Number(document.getElementById('drvExpAmtInput')?.value || 50));
+      state.activeDriverTrip.submittedExpenses.push({ title, amount });
+      const activeOrder = state.orders.find(o => o.status === 'transit');
+      if (activeOrder) {
+        activeOrder.extraExpenses.push({
+          id: `exp-${Date.now()}`,
+          label: title,
+          amount,
+          status: 'pending_owner'
+        });
+      }
+      closeModal();
+      saveState();
+      render();
+      showToast(`已提交【${title} +¥${amount}】至车主端`);
+    }
+
+    function driverSubmitReturnSettlement() {
+      state.activeDriverTrip.postCheckDone = true;
+      saveState();
+      render();
+      showToast('还车照片与结算申请已提交，等待车主确认完工秒结');
+    }
+
+    function handleDriverWithdraw() {
+      if (state.walletBalance <= 0) {
+        showToast('当前暂无可提现余额');
+        return;
+      }
+      const amt = state.walletBalance;
+      state.walletBalance = 0;
+      saveState();
+      render();
+      openModal(`
+        <div class="space-y-3 text-center py-2">
+          <div class="text-4xl">💸</div>
+          <h3 class="text-base font-extrabold text-slate-900">已秒提现至微信零钱</h3>
+          <p class="text-xs text-slate-600">提现金额：<strong class="text-emerald-600 text-sm">¥${amt.toLocaleString()}</strong>（0手续费到账）</p>
+          <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs">完成</button>
+        </div>
+      `);
+    }
+
+    /**
+     * =====================================================================
+     * 5. 主渲染调度
+     * =====================================================================
+     */
+    function render() {
+      const viewRoot = document.getElementById('viewRoot');
+      const bottomNav = document.getElementById('bottomNav');
+      const navTabs = document.getElementById('navTabs');
+      const headerTitle = document.getElementById('headerTitle');
+      const rolePill = document.getElementById('rolePill');
+
+      if (state.screen === 'login') {
+        headerTitle.textContent = '大车替班';
+        rolePill.textContent = '登录与分流';
+        bottomNav.classList.add('hidden');
+        viewRoot.innerHTML = renderLoginScreen();
+        return;
+      }
+
+      bottomNav.classList.remove('hidden');
+
+      if (state.screen === 'owner') {
+        headerTitle.textContent = '大车替班 · 车主版';
+        rolePill.textContent = state.isLoggedIn ? '车主/老板' : '游客·车主视角';
+        viewRoot.innerHTML = renderOwnerScreen();
+
+        const tabs = [
+          ['home', '🚛', '找替班'],
+          ['orders', '📋', '订单'],
+          ['mine', '👤', '我的']
+        ];
+        navTabs.innerHTML = tabs.map(([key, icon, label]) => {
+          const active = state.ownerTab === key;
+          return `
+            <button onclick="state.ownerTab = '${key}'; saveState(); render();" class="py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 transition ${active ? 'text-orange-600 bg-orange-50 font-extrabold' : 'text-slate-500 font-medium'}">
+              <span class="text-base leading-none">${icon}</span>
+              <span class="text-[11px]">${label}</span>
+            </button>
+          `;
+        }).join('');
+      } else {
+        headerTitle.textContent = '大车替班 · 司机版';
+        rolePill.textContent = state.isLoggedIn ? '替班司机' : '游客·司机视角';
+        viewRoot.innerHTML = renderDriverScreen();
+
+        const tabs = [
+          ['hall', '📡', '抢单大厅'],
+          ['trip', '🛣️', '我的行程'],
+          ['wallet', '💰', '钱包与信用']
+        ];
+        navTabs.innerHTML = tabs.map(([key, icon, label]) => {
+          const active = state.driverTab === key;
+          return `
+            <button onclick="state.driverTab = '${key}'; saveState(); render();" class="py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 transition ${active ? 'text-orange-600 bg-orange-50 font-extrabold' : 'text-slate-500 font-medium'}">
+              <span class="text-base leading-none">${icon}</span>
+              <span class="text-[11px]">${label}</span>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    // 初始化启动
+    loadState();
+    render();
+  </script>
+</body>
+</html>
