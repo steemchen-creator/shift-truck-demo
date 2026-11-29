@@ -1,490 +1,634 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>迅驰大车替班</title>
-<style>
-* {box-sizing:border-box}
-body {margin:0;background:#F4F5F7}
-.shell {max-width:560px;margin:auto;container-type:inline-size}
-input,select,button {font:inherit}
-.form-row .label,.switch-btn,.withdraw-btn,.order-price,.big-price {flex-shrink:0}
-.form-row input,.form-row select {min-width:0;width:62%;border:0;background:transparent;color:inherit}
-.form-row select {width:auto;max-width:69%}
-.form-row .price-input {color:#FF6B00}
-.login-wrap button {width:100%;border:0}
-[data-action],button {cursor:pointer}
-.modal-scroll {overflow:auto}
-.doc-content {white-space:pre-wrap}
-.demo-note {padding:8px 12px;text-align:center;font:13px system-ui;color:#535d6b}
-#toast {position:fixed;z-index:1000;bottom:10%;left:50%;transform:translateX(-50%);width:max-content;max-width:85%;padding:10px 15px;background:#1e2430;color:white;border-radius:8px;font:14px system-ui}
-dialog {width:min(88%,400px);border:0;border-radius:12px;padding:20px;color:#1E2430;font:15px system-ui}
-dialog::backdrop {background:#0009}
-dialog h2 {margin:0;font-size:18px}
-dialog form {display:flex;justify-content:flex-end;gap:8px}
-dialog button {border:0;border-radius:8px;padding:8px 12px}
-dialog [value=yes] {background:#FF6B00;color:white}
-main {
-  background-color: #F4F5F7;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
-  color: #1E2430;
-  font-size: 3.73333cqw;
-  box-sizing: border-box;
-}
-.container {
-  padding: 3.2cqw;
-  padding-bottom: 16cqw;
-}
-.card {
-  background: #FFFFFF;
-  border-radius: 2.66667cqw;
-  padding: 3.73333cqw;
-  margin-bottom: 3.2cqw;
-  box-shadow: 0 0.533333cqw 2.13333cqw rgba(0,0,0,0.04);
-}
-.btn-primary {
-  background: linear-gradient(135deg, #FF6B00, #FF8533);
-  color: #FFFFFF;
-  font-weight: bold;
-  border-radius: 2.13333cqw;
-  text-align: center;
-  padding: 3.2cqw 0;
-  font-size: 4.26667cqw;
-}
-.btn-green {
-  background: #07C160;
-  color: #FFFFFF;
-  font-weight: bold;
-  border-radius: 2.13333cqw;
-  text-align: center;
-  padding: 3.2cqw 0;
-  font-size: 4.26667cqw;
-}
-.tag-green {
-  background: #E8F8F0;
-  color: #07C160;
-  font-size: 2.93333cqw;
-  padding: 0.533333cqw 1.6cqw;
-  border-radius: 1.06667cqw;
-  margin-right: 1.33333cqw;
-}
-.tag-orange {
-  background: #FFF2E8;
-  color: #FF6B00;
-  font-size: 2.93333cqw;
-  padding: 0.533333cqw 1.6cqw;
-  border-radius: 1.06667cqw;
-  margin-right: 1.33333cqw;
-}
-.login-wrap { padding: 4cqw; }
-.brand-header {
-  background: #1E2430;
-  color: #fff;
-  padding: 6.66667cqw 4.8cqw;
-  border-radius: 3.2cqw;
-  margin-bottom: 4.8cqw;
-}
-.logo-box { font-size: 5.86667cqw; font-weight: bold; margin-bottom: 1.6cqw; }
-.slogan { font-size: 3.46667cqw; color: #A0AAB8; margin-bottom: 3.2cqw; }
-.live-ticker {
-  background: rgba(255,107,0,0.2);
-  color: #FF8533;
-  font-size: 3.2cqw;
-  padding: 1.6cqw 2.66667cqw;
-  border-radius: 1.6cqw;
-}
-.section-title { font-size: 4.8cqw; font-weight: bold; margin-bottom: 1.6cqw; }
-.sub-desc { color: #666; margin-bottom: 5.33333cqw; }
-.guest-link { text-align: center; color: #888; margin-top: 3.73333cqw; font-size: 3.46667cqw; }
-.role-header { font-size: 4cqw; font-weight: bold; margin-bottom: 3.2cqw; color: #333; }
-.role-card {
-  background: #fff;
-  padding: 4.8cqw;
-  border-radius: 2.66667cqw;
-  margin-bottom: 3.73333cqw;
-  border-left: 1.6cqw solid #1E2430;
-  box-shadow: 0 0.8cqw 2.66667cqw rgba(0,0,0,0.06);
-}
-.driver-border { border-left-color: #FF6B00; }
-.role-title { font-size: 4.8cqw; font-weight: bold; margin-bottom: 1.6cqw; }
-.role-desc { font-size: 3.46667cqw; color: #666; margin-bottom: 2.66667cqw; }
-.role-badge { display: inline-block; background: #F0F2F5; padding: 1.06667cqw 2.66667cqw; border-radius: 4cqw; font-size: 3.2cqw; font-weight: bold; }
-.role-badge.orange { background: #FFF2E8; color: #FF6B00; }
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #fff;
-  padding: 2.66667cqw 3.2cqw;
-  border-radius: 2.13333cqw;
-  margin-bottom: 3.2cqw;
-  font-size: 3.46667cqw;
-}
-[data-page="owner"] .switch-btn {
-  background: #1E2430;
-  color: #fff;
-  padding: 1.06667cqw 2.66667cqw;
-  border-radius: 4cqw;
-  font-size: 3.2cqw;
-}
-.card-header { font-size: 4.26667cqw; font-weight: bold; margin-bottom: 3.2cqw; border-left: 1.06667cqw solid #FF6B00; padding-left: 2.13333cqw; }
-.form-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 2.66667cqw 0;
-  border-bottom: 0.133333cqw solid #EEE;
-}
-.label { color: #555; font-size: 3.73333cqw; }
-.picker-val, .input-val { text-align: right; font-weight: bold; font-size: 3.73333cqw; }
-.price-input { color: #FF6B00; font-size: 4.53333cqw; }
-.insurance-box {
-  background: #FFF9F5;
-  border: 0.266667cqw solid #FFD8BF;
-  border-radius: 1.86667cqw;
-  padding: 2.66667cqw;
-  margin: 3.2cqw 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.order-item {
-  border: 0.133333cqw solid #EEE;
-  border-radius: 2.13333cqw;
-  padding: 2.66667cqw;
-  margin-bottom: 2.66667cqw;
-}
-.order-top { display: flex; justify-content: space-between; font-weight: bold; font-size: 4cqw; }
-.order-price { color: #FF6B00; font-size: 4.53333cqw; }
-.route-text { color: #333; margin-top: 1.06667cqw; font-weight: 500; }
-.action-box { background: #F8F9FA; padding: 2.13333cqw; border-radius: 1.6cqw; margin-top: 2.13333cqw; }
-.driver-header {
-  background: #1E2430;
-  color: #fff;
-  padding: 3.73333cqw;
-  border-radius: 2.66667cqw;
-  margin-bottom: 3.2cqw;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-[data-page="driver"] .switch-btn {
-  background: rgba(255,255,255,0.15);
-  padding: 1.33333cqw 2.66667cqw;
-  border-radius: 4cqw;
-  font-size: 3.2cqw;
-}
-.wallet-card {
-  background: linear-gradient(135deg, #FF6B00, #FF8E3C);
-  color: #fff;
-  padding: 4cqw;
-  border-radius: 2.66667cqw;
-  margin-bottom: 3.73333cqw;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.withdraw-btn {
-  background: #fff;
-  color: #FF6B00;
-  font-weight: bold;
-  padding: 2.13333cqw 4cqw;
-  border-radius: 5.33333cqw;
-  font-size: 3.73333cqw;
-}
-.section-label { font-size: 4.26667cqw; font-weight: bold; margin-bottom: 2.66667cqw; }
-.order-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.13333cqw; }
-.truck-badge { font-size: 4.26667cqw; font-weight: bold; color: #1E2430; }
-.big-price { font-size: 5.6cqw; font-weight: bold; color: #FF6B00; }
-.route-box { background: #F8F9FA; padding: 2.66667cqw; border-radius: 1.6cqw; font-size: 3.73333cqw; font-weight: 500; }
-
-</style>
-<div class="shell"><div class="demo-note">网页功能演示 · 登录、资金、保险和存证为模拟</div><main></main></div>
-<div id="toast" role="status" hidden></div>
-<input type="file" id="proof" accept="image/*,video/*" capture="environment" multiple hidden>
-<dialog id="prompt"><h2></h2><p></p><form method="dialog"><button value="no">取消</button><button value="yes">确定</button></form></dialog>
-<script>
-
-const pages = {}, templates = {};
-const root = document.querySelector('main');
-let app, active, toastTimer, modalCallback;
-const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char =>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
-function App(options) { app = options; }
-function registerPage(name, page) {
-  page.setData = function (updates) {
-    Object.assign(this.data, updates);
-    if (active === name) render();
-  };
-  pages[name] = page;
-}
-function render() {
-  const focused = document.activeElement;
-  const field = root.contains(focused) && focused.dataset.input;
-  const start = field ? focused.selectionStart : null;
-  const end = field ? focused.selectionEnd : null;
-  root.dataset.page = active;
-  root.innerHTML = templates[active](pages[active].data);
-  if (field) {
-    const next = root.querySelector('[data-input="' + field + '"]');
-    next?.focus({preventScroll:true});
-    if (next && start !== null) next.setSelectionRange(start, end);
-  }
-}
-function navigate(name) {
-  active = name;
-  pages[name].onShow?.();
-  render();
-  window.scrollTo(0, 0);
-}
-const popup = document.querySelector('#prompt');
-popup.addEventListener('close', () => {
-  const callback = modalCallback;
-  modalCallback = null;
-  callback?.({confirm:popup.returnValue === 'yes'});
-});
-const wx = {
-  reLaunch({url}) { navigate(url.split('/')[2]); },
-  showToast({title}) {
-    const toast = document.querySelector('#toast');
-    toast.textContent = title;
-    toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
-  },
-  showModal({title,content,confirmText='确定',cancelText='取消',success}) {
-    popup.querySelector('h2').textContent = title;
-    popup.querySelector('p').textContent = content;
-    popup.querySelector('[value=yes]').textContent = confirmText;
-    popup.querySelector('[value=no]').textContent = cancelText;
-    popup.returnValue = '';
-    modalCallback = success;
-    popup.showModal();
-  },
-  chooseMedia({success}) {
-    const input = document.querySelector('#proof');
-    input.value = '';
-    input.onchange = () => { if (input.files.length) success(); };
-    input.click();
-  }
-};
-root.addEventListener('click', event => {
-  const control = event.target.closest('[data-action]');
-  if (!control) return;
-  pages[active][control.dataset.action]({currentTarget:control});
-});
-root.addEventListener('keydown', event => {
-  if ((event.key === 'Enter' || event.key === ' ') && event.target.getAttribute('role') === 'button') {
-    event.preventDefault();
-    event.target.click();
-  }
-});
-root.addEventListener('input', event => {
-  const input = event.target;
-  const method = input.dataset.input;
-  if (!method) return;
-  const page = pages[active];
-  const field = {onFromInput:'fromCity',onToInput:'toCity',onPriceInput:'price'}[method];
-  page.data[field] = method === 'onPriceInput' ? Number(input.value) : input.value;
-  if (method === 'onPriceInput') {
-    const button = root.querySelector('[data-action=submitOrder]');
-    button.textContent = '托管运费并发布（合计 ¥' + (page.data.price + (page.data.hasInsurance ? 15 : 0)) + '）';
-  }
-});
-root.addEventListener('change', event => {
-  const control = event.target;
-  if (control.dataset.change) pages[active][control.dataset.change]({detail:{value:control.value}});
-});
-App({
-  globalData: {
-    userRole: 'owner', // 'owner' 或 'driver'
-    phone: '演示账号',
-    driverVerified: false,
-    walletBalance: 1350.00,
-    depositFrozen: 300.00,
-    completedOrders: 4,
-    // 共享订单池（车主发单后，司机端实时可见）
-    orders: [
-      {
-        id: 'ORD2026112901',
-        truckType: '13米高栏半挂',
-        gearbox: '法士特12档',
-        plate: '示例车牌 01',
-        from: '临沂金兰物流园',
-        to: '苏州传化公路港',
-        distance: '520公里',
-        startTime: '明早 06:00',
-        days: 2,
-        price: 900,
-        payType: '一口价包干',
-        hasInsurance: true,
-        tags: ['平台已托管全款', '含单日意外险', '报销过路费'],
-        status: 'pending', // pending:待抢单, working:运输中, done:已完工
-        driverName: ''
-      }
-    ]
-  }
-})
-
-registerPage('login', {
-  data: { isLoggedIn: false },
-  onQuickLogin() {
-    wx.showToast({ title: '微信授权登录成功', icon: 'success' })
-    this.setData({ isLoggedIn: true })
-  },
-  selectRole(e) {
-    const role = e.currentTarget.dataset.role
-    app.globalData.userRole = role
-    wx.reLaunch({
-      url: role === 'owner' ? '/pages/owner/owner' : '/pages/driver/driver'
-    })
-  }
-})
-
-templates.login = data => {
-  const { isLoggedIn } = data;
-  return (`<div class="login-wrap">` + ((`<div class="brand-header">` + ((`<div class="logo-box">` + ((`🚚 迅驰大车替班`)) + `</div>`) + (`<div class="slogan">` + ((`实名双证验真 · 平台全款托管 · 完工秒到账`)) + `</div>`) + (`<div class="live-ticker">` + ((`📢 刚刚 王师傅(A2) 接单 13米半挂，运费 900元`)) + `</div>`)) + `</div>`) + ((!isLoggedIn) ? (`<div class="card">` + ((`<div class="section-title">` + ((`欢迎使用大车替班调度平台`)) + `</div>`) + (`<div class="sub-desc">` + ((`无需繁琐注册，微信手机号一键快捷登录`)) + `</div>`) + (`<button class="btn-green" data-action="onQuickLogin">` + ((`
-      微信手机号一键快捷登录
-    `)) + `</button>`) + (`<div class="guest-link" data-action="onQuickLogin" role="button" tabindex="0">` + ((`先逛逛看看本地行情 >`)) + `</div>`)) + `</div>`) : (`<div>` + ((`<div class="role-header">` + ((`请选择您的主要身份（可在个人中心随时切换）`)) + `</div>`) + (`<div class="role-card owner-border" data-action="selectRole" data-role="owner" role="button" tabindex="0">` + ((`<div class="role-title">` + ((`🏢 我是车主 / 物流老板`)) + `</div>`) + (`<div class="role-desc">` + ((`30秒极速找A2/B2替班司机 · 含单日驾乘意外险`)) + `</div>`) + (`<div class="role-badge">` + ((`新人首单免服务费 >`)) + `</div>`)) + `</div>`) + (`<div class="role-card driver-border" data-action="selectRole" data-role="driver" role="button" tabindex="0">` + ((`<div class="role-title">` + ((`🚛 我是替班司机`)) + `</div>`) + (`<div class="role-desc">` + ((`海量日结/趟结好活 · 平台担保运费秒提微信`)) + `</div>`) + (`<div class="role-badge orange">` + ((`满5单享违章金全免冻结 >`)) + `</div>`)) + `</div>`)) + `</div>`))) + `</div>`);
-};
-
-registerPage('owner', {
-  data: {
-    trucks: ['13米高栏半挂 (法士特12档)', '9米6冷藏厢货 (自动挡)', '4米2蓝牌厢货'],
-    truckIdx: 0,
-    fromCity: '临沂金兰物流园',
-    toCity: '杭州传化公路港',
-    price: 850,
-    hasInsurance: true,
-    orders: []
-  },
-  onShow() {
-    this.setData({ orders: app.globalData.orders })
-  },
-  switchToDriver() {
-    wx.reLaunch({ url: '/pages/driver/driver' })
-  },
-  onTruckChange(e) { this.setData({ truckIdx: e.detail.value }) },
-  onFromInput(e) { this.setData({ fromCity: e.detail.value }) },
-  onToInput(e) { this.setData({ toCity: e.detail.value }) },
-  onPriceInput(e) { this.setData({ price: Number(e.detail.value) }) },
-  toggleInsurance() { this.setData({ hasInsurance: !this.data.hasInsurance }) },
-  submitOrder() {
-    const newOrder = {
-      id: 'ORD' + Date.now(),
-      truckType: this.data.trucks[this.data.truckIdx],
-      from: this.data.fromCity,
-      to: this.data.toCity,
-      price: this.data.price,
-      hasInsurance: this.data.hasInsurance,
-      tags: ['平台已托管全款', this.data.hasInsurance ? '含单日意外险' : '基础保障', '落地秒结'],
-      status: 'pending'
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大车替班交互原型 · 货运灵活用工</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #F4F5F7;
+      color: #1E2430;
     }
-    app.globalData.orders.unshift(newOrder)
-    this.setData({ orders: app.globalData.orders })
-    wx.showModal({
-      title: '发单成功！已推送附近司机',
-      content: '转发到您的【车队/老乡微信群】，接单速度提升3倍！',
-      confirmText: '转发微信群',
-      cancelText: '知道了'
-    })
-  },
-  confirmFinish(e) {
-    const id = e.currentTarget.dataset.id
-    const list = app.globalData.orders.map(item => {
-      if (item.id === id) item.status = 'done'
-      return item
-    })
-    app.globalData.orders = list
-    app.globalData.walletBalance += 550 // 模拟核心运费秒到账
-    app.globalData.completedOrders += 1
-    this.setData({ orders: list })
-    wx.showToast({ title: '验收完成！运费已秒结给司机', icon: 'success' })
-  }
-})
+    .demo-header {
+      min-height: 48px;
+      background: #1E293B;
+      border-bottom: 1px solid #334155;
+      padding: 6px 14px;
+      gap: 8px;
+      flex-wrap: wrap;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .demo-title { font-weight: 700; color: #F8FAFC; }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .h-btn {
+      background: #334155;
+      color: #E2E8F0;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .h-btn:hover { background: #475569; }
+    .h-btn.orange { background: #FF6B00; color: #fff; }
+    .h-btn.orange:hover { background: #EA580C; }
 
-templates.owner = data => {
-  const { trucks, truckIdx, fromCity, toCity, price, hasInsurance, orders } = data;
-  return (`<div class="container">` + ((`<div class="top-bar">` + ((`<div>` + ((`🟢 当前园区 `) + (`<span style="color:#FF6B00;font-weight:bold;">` + ((`86名`)) + `</span>`) + (` A2/B2认证司机在线`)) + `</div>`) + (`<div class="switch-btn" data-action="switchToDriver" role="button" tabindex="0">` + ((`切至司机端 ⇄`)) + `</div>`)) + `</div>`) + (`<div class="card">` + ((`<div class="card-header">` + ((`发布替班需求（30秒极速配人）`)) + `</div>`) + (`<div class="form-row">` + ((`<span class="label">` + ((`选择车辆`)) + `</span>`) + (`<select class='picker-val' aria-label='选择车辆' data-change='onTruckChange'>${trucks.map((name, index) => `<option value='${index}' ${Number(truckIdx) === index ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select>`)) + `</div>`) + (`<div class="form-row">` + ((`<span class="label">` + ((`出发地`)) + `</span>`) + (`<input class="input-val" value="${escapeHtml(fromCity)}" data-input="onFromInput">`)) + `</div>`) + (`<div class="form-row">` + ((`<span class="label">` + ((`目的地`)) + `</span>`) + (`<input class="input-val" value="${escapeHtml(toCity)}" data-input="onToInput">`)) + `</div>`) + (`<div class="form-row">` + ((`<span class="label">` + ((`替班报价(元)`)) + `</span>`) + (`<input class="input-val price-input" type="number" value="${escapeHtml(price)}" data-input="onPriceInput">`)) + `</div>`) + (`<div class="insurance-box" data-action="toggleInsurance" role="button" tabindex="0">` + ((`<div>` + ((`<div style="font-weight:bold;color:#1E2430;">` + ((`🛡️ 单日替班驾乘意外险（保额80万）`)) + `</div>`) + (`<div style="font-size:2.93333cqw;color:#666;">` + ((`平台下单专享，私下雇佣发生事故不赔付`)) + `</div>`)) + `</div>`) + (`<div style="color:#FF6B00;font-weight:bold;">` + ((`${escapeHtml(hasInsurance ? '✅ 已选(¥15)' : '⬜ 未选')}`)) + `</div>`)) + `</div>`) + (`<div class="btn-primary" data-action="submitOrder" role="button" tabindex="0">` + ((`
-      托管运费并发布（合计 ¥${escapeHtml(hasInsurance ? price + 15 : price)}）
-    `)) + `</div>`)) + `</div>`) + (`<div class="card">` + ((`<div class="card-header">` + ((`我的替班订单（实时履约监控）`)) + `</div>`) + ((orders).map(item => ((`<div class="order-item">` + ((`<div class="order-top">` + ((`<span class="truck-name">` + ((`${escapeHtml(item.truckType)}`)) + `</span>`) + (`<span class="order-price">` + ((`¥${escapeHtml(item.price)}`)) + `</span>`)) + `</div>`) + (`<div class="route-text">` + ((`${escapeHtml(item.from)} ➔ ${escapeHtml(item.to)}`)) + `</div>`) + (`<div style="margin: 1.6cqw 0;">` + (((item.hasInsurance) ? (`<span class="tag-green">` + ((`含80万意外险`)) + `</span>`) : '') + (`<span class="tag-orange">` + ((`${escapeHtml(item.status === 'pending' ? '等待司机抢单中...' : (item.status === 'working' ? '司机已发车验车' : '已完工结算'))}`)) + `</span>`)) + `</div>`) + ((item.status === 'working') ? (`<div class="action-box">` + ((`<div style="font-size:3.2cqw;color:#07C160;margin-bottom:1.6cqw;">` + ((`📹 司机已上传发车/还车4张照片及10秒绕车视频`)) + `</div>`) + (`<div class="btn-green" style="padding:2.13333cqw 0;font-size:3.73333cqw;" data-action="confirmFinish" data-id="${escapeHtml(item.id)}" role="button" tabindex="0">` + ((`
-            验收无误 · 确认完工并结算
-          `)) + `</div>`)) + `</div>`) : '')) + `</div>`))).join(''))) + `</div>`)) + `</div>`);
-};
+    .app-layout {
+      width: min(100%, 720px);
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .mini-navbar, .tabbar { flex-shrink: 0; }
+    .mini-body { min-height: 0; }
+    @media (max-width: 360px) {
+      .role-chip { display: none; }
+    }
+    .mini-navbar {
+      background: #1E2430;
+      color: #fff;
+      height: 46px;
+      padding: 0 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .nav-left { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+    .role-chip {
+      background: rgba(255,255,255,0.14);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .capsule-btns {
+      display: flex;
+      align-items: center;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      padding: 3px 10px;
+      gap: 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
 
-registerPage('driver', {
-  data: {
-    orders: [],
-    walletBalance: 1350,
-    completedOrders: 4
-  },
-  onShow() {
-    this.setData({
-      orders: app.globalData.orders,
-      walletBalance: app.globalData.walletBalance,
-      completedOrders: app.globalData.completedOrders
-    })
-  },
-  switchToOwner() {
-    wx.reLaunch({ url: '/pages/owner/owner' })
-  },
-  grabOrder(e) {
-    const id = e.currentTarget.dataset.id
-    // 模拟双证校验提示
-    if (!app.globalData.driverVerified) {
-      wx.showModal({
-        title: '30秒极速双证核验',
-        content: '系统检测到您首次接单，已完成OCR识别【A2驾驶证+从业资格证】及人脸核验！',
-        confirmText: '确认抢单',
-        success: (res) => {
-          if (res.confirm) {
-            app.globalData.driverVerified = true
-            this.confirmGrab(id)
-          }
+    .mini-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      padding-bottom: 24px;
+    }
+
+    .m-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    }
+    .btn-orange {
+      width: 100%;
+      background: linear-gradient(135deg, #FF6B00, #FF8533);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn-orange:hover { filter: brightness(0.96); }
+    .btn-green {
+      width: 100%;
+      background: #07C160;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn-outline {
+      background: #fff;
+      color: #1E2430;
+      border: 1px solid #D1D5DB;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .t-dark { background: #1E2430; color: #fff; }
+    .t-green { background: #E8F8F0; color: #059669; }
+    .t-orange { background: #FFF2E8; color: #FF6B00; }
+
+    .listen-banner {
+      background: #1E2430;
+      color: #fff;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .toggle-pill {
+      background: #07C160;
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+    }
+    .toggle-pill.off { background: #64748B; }
+    .voice-bar {
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .filter-row {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+    .f-chip {
+      background: #fff;
+      color: #475569;
+      border: 1px solid #E2E8F0;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .f-chip.active {
+      background: #1E2430;
+      color: #fff;
+      border-color: #1E2430;
+    }
+    .order-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 15px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    }
+    .order-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .order-title { font-size: 15px; font-weight: 800; margin-top: 6px; }
+    .price-box { text-align: right; }
+    .price-num { font-size: 20px; font-weight: 800; color: #FF6B00; }
+    .price-sub { font-size: 10px; color: #64748B; }
+    .info-box {
+      background: #F8FAFC;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #334155;
+      line-height: 1.65;
+      margin: 10px 0 12px;
+    }
+
+    .f-group { margin-bottom: 12px; }
+    .f-group label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px; }
+    .f-group input, .f-group select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #fff;
+    }
+    .ins-box {
+      background: #FFF7ED;
+      border: 1px solid #FDBA74;
+      border-radius: 10px;
+      padding: 11px 12px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .tabbar {
+      background: #fff;
+      border-top: 1px solid #E2E8F0;
+      height: 54px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748B;
+    }
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+    .tab-item.active { color: #FF6B00; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+      display: none;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+  <div class="demo-header">
+    <div class="demo-title">
+      <span>大车替班交互原型</span>
+    </div>
+    <div class="header-actions">
+      <button class="h-btn" onclick="openScreen('login')">登录页</button>
+      <button class="h-btn" onclick="openScreen('owner')">车主端</button>
+      <button class="h-btn orange" onclick="openScreen('driver')">司机端</button>
+    </div>
+  </div>
+      <div class="mini-navbar">
+        <div class="nav-left">
+          <span style="background:#FF6B00;color:#fff;padding:2px 6px;border-radius:5px;font-size:11px;">替</span>
+          <span id="navTitle">大车替班 · 司机版</span>
+          <span class="role-chip" id="roleChip">替班司机</span>
+        </div>
+        <div class="capsule-btns" onclick="cycleRole()">
+          <span>切换</span>
+          <span>●</span>
+        </div>
+      </div>
+
+      <div class="mini-body" id="miniBody"></div>
+
+      <div class="tabbar" id="miniTabbar"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      screen: 'driver',
+      role: 'driver',
+      loggedIn: true,
+      verified: false,
+      listening: true,
+      voiceOn: true,
+      filter: '全部活源',
+      completed: 3,
+      wallet: 1350,
+      hasInsurance: true,
+      orders: [
+        {
+          id: 'O1',
+          license: 'A2准驾',
+          category: 'A2半挂',
+          scene: '跨省长途',
+          title: '13米高栏半挂 · 替班一趟',
+          route: '华南物流园 → 湖南长沙红星市场',
+          time: '明早 06:30 出发 · 预计 1.5 天',
+          note: '拉百货建材，需会开法士特12档，路桥实报实销。',
+          price: 950,
+          payType: '一口价包干',
+          status: 'open'
+        },
+        {
+          id: 'O2',
+          license: 'B2准驾',
+          category: 'B2货车',
+          scene: '同城短驳',
+          title: '9.6米冷藏货车 · 日结替班',
+          route: '农产品批发中心 → 东莞冷链仓（往返）',
+          time: '今日 14:00 出发 · 当日往返',
+          note: '厢温设定 -18°C，出发前请核对冷机运转与油量。',
+          price: 520,
+          payType: '日结现付',
+          status: 'open'
+        },
+        {
+          id: 'O3',
+          license: 'A2准驾',
+          category: 'A2半挂',
+          scene: '跨省长途',
+          title: '17.5米高低板 · 广州至武汉',
+          route: '黄埔港物流园 → 武汉阳逻港',
+          time: '今晚 21:00 出发 · 预计 2 天',
+          note: '平台托管全款，发车前须完成4图+10秒视频存证。',
+          price: 1480,
+          payType: '一口价包干',
+          status: 'open'
         }
-      })
-    } else {
-      this.confirmGrab(id)
+      ]
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._tm);
+      window._tm = setTimeout(() => { el.style.display = 'none'; }, 2600);
     }
-  },
-  confirmGrab(id) {
-    const list = app.globalData.orders.map(item => {
-      if (item.id === id) item.status = 'working'
-      return item
-    })
-    app.globalData.orders = list
-    this.setData({ orders: list })
-    wx.showToast({ title: '抢单成功！请先验车存证', icon: 'success' })
-  },
-  takePhotoProof() {
-    wx.chooseMedia({
-      count: 4,
-      mediaType: ['image', 'video'],
-      sourceType: ['camera'],
-      success: () => {
-        wx.showToast({ title: '带水印存证已上传，等待车主验收', icon: 'success' })
+
+    function syncNavigation() {
+      document.getElementById('roleChip').textContent = state.role === 'driver' ? '替班司机' : '车主/老板';
+      document.getElementById('navTitle').textContent =
+        state.screen === 'login' ? '大车替班 · 登录分流' :
+        state.role === 'driver' ? '大车替班 · 司机版' : '大车替班 · 车主版';
+    }
+
+    function cycleRole() {
+      if (state.role === 'driver') {
+        state.role = 'owner';
+        state.screen = 'owner';
+        showToast('已切换至【车主/老板端】');
+      } else {
+        state.role = 'driver';
+        state.screen = 'driver';
+        showToast('已切换至【替班司机端】');
       }
-    })
-  },
-  withdrawCash() {
-    if (this.data.walletBalance <= 0) return
-    wx.showToast({ title: `¥${this.data.walletBalance} 已秒提至微信零钱`, icon: 'success' })
-    app.globalData.walletBalance = 0
-    this.setData({ walletBalance: 0 })
-  }
-})
+      render();
+    }
 
-templates.driver = data => {
-  const { orders, walletBalance, completedOrders } = data;
-  return (`<div class="container">` + ((`<div class="driver-header">` + ((`<div>` + ((`<div style="font-size:4.26667cqw;font-weight:bold;">` + ((`🔊 语音听单播报：已开启`)) + `</div>`) + (`<div style="font-size:3.2cqw;color:#A0AAB8;margin-top:0.8cqw;">` + ((`信用分：100分（已完 ${escapeHtml(completedOrders)} 单，满5单免违章冻结）`)) + `</div>`)) + `</div>`) + (`<div class="switch-btn" data-action="switchToOwner" role="button" tabindex="0">` + ((`切至车主端 ⇄`)) + `</div>`)) + `</div>`) + (`<div class="wallet-card">` + ((`<div>` + ((`<div style="font-size:3.2cqw;color:#FFF2E8;">` + ((`可提现余额（0手续费秒到微信）`)) + `</div>`) + (`<div style="font-size:6.4cqw;font-weight:bold;margin-top:0.8cqw;">` + ((`¥ ${escapeHtml(walletBalance)}`)) + `</div>`)) + `</div>`) + (`<div class="withdraw-btn" data-action="withdrawCash" role="button" tabindex="0">` + ((`一键秒提现`)) + `</div>`)) + `</div>`) + (`<div class="section-label">` + ((`🔥 附近高薪替班单（平台全款托管）`)) + `</div>`) + ((orders).map(item => ((`<div class="card">` + ((`<div class="order-head">` + ((`<span class="truck-badge">` + ((`${escapeHtml(item.truckType)}`)) + `</span>`) + (`<span class="big-price">` + ((`¥${escapeHtml(item.price)}`)) + `</span>`)) + `</div>`) + (`<div class="route-box">` + ((`<div>` + ((`🟢 起：${escapeHtml(item.from)}`)) + `</div>`) + (`<div style="margin-top:1.06667cqw;">` + ((`🔴 终：${escapeHtml(item.to)}`)) + `</div>`)) + `</div>`) + (`<div style="margin: 2.13333cqw 0;">` + (((item.tags).map(tag => ((`<span class="tag-green">` + ((`${escapeHtml(tag)}`)) + `</span>`))).join(''))) + `</div>`) + ((item.status === 'pending') ? (`<div class="btn-primary" data-action="grabOrder" data-id="${escapeHtml(item.id)}" role="button" tabindex="0">` + ((`
-        立即抢单（实名双证优先）
-      `)) + `</div>`) : (item.status === 'working') ? (`<div class="btn-green" data-action="takePhotoProof" role="button" tabindex="0">` + ((`
-        📸 已接单 · 拍摄交接车4图+10秒视频
-      `)) + `</div>`) : (`<div style="text-align:center;color:#888;padding:1.6cqw 0;">` + ((`
-        ✅ 本单已完工结算（运费已入账）
-      `)) + `</div>`))) + `</div>`))).join(''))) + `</div>`);
-};
+    function openScreen(scr) {
+      state.screen = scr;
+      if (scr === 'owner') state.role = 'owner';
+      if (scr === 'driver') state.role = 'driver';
+      render();
+    }
 
-navigate('login');
-</script>
+    function render() {
+      syncNavigation();
+      const body = document.getElementById('miniBody');
+      const tabbar = document.getElementById('miniTabbar');
+
+      if (state.screen === 'login') {
+        body.innerHTML = `
+          <div class="m-card" style="background:#1E2430;color:#fff;">
+            <div style="font-size:18px;font-weight:800;">🚚 迅驰大车替班</div>
+            <div style="font-size:12px;color:#94A3B8;margin-top:4px;">实名双证验真 · 全款托管 · 完工秒结</div>
+            <div style="margin-top:12px;background:rgba(255,107,0,0.2);color:#FF8533;padding:7px 10px;border-radius:8px;font-size:11px;">
+              📢 刚刚 陈师傅(A2) 接单 13米半挂，运费 950元
+            </div>
+          </div>
+          <div class="m-card">
+            <div style="font-size:15px;font-weight:700;margin-bottom:6px;">微信手机号一键登录</div>
+            <div style="font-size:12px;color:#64748B;margin-bottom:14px;">无需填表注册，选定身份即可进入工作台</div>
+            <button class="btn-green" style="margin-bottom:10px;" onclick="state.loggedIn=true;showToast('登录成功，请选择身份');render();">
+              微信手机号一键登录
+            </button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;">
+              <button class="btn-outline" style="padding:12px;" onclick="openScreen('owner')">🏢 我是车主/老板</button>
+              <button class="btn-orange" style="padding:12px;" onclick="openScreen('driver')">🚛 我是替班司机</button>
+            </div>
+          </div>
+        `;
+        tabbar.innerHTML = `<div style="font-size:11px;color:#94A3B8;">登录分流页 · 点击上方按钮进入对应工作台</div>`;
+        return;
+      }
+
+      if (state.role === 'owner') {
+        body.innerHTML = `
+          <div class="m-card" style="background:#1E2430;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:12px;">🟢 当前园区 <strong style="color:#FF8533;">86名</strong> 认证司机在线</div>
+            <button class="toggle-pill" style="padding:4px 10px;font-size:11px;" onclick="cycleRole()">切至司机端</button>
+          </div>
+          <div class="m-card">
+            <div style="font-size:15px;font-weight:800;margin-bottom:12px;">极速发布替班需求</div>
+            <div class="f-group">
+              <label>车辆与准驾要求</label>
+              <select id="inTruck">
+                <option>13米高栏半挂 (A2·法士特12档)</option>
+                <option>9.6米冷藏厢货 (B2·自动挡)</option>
+                <option>17.5米高低板 (A2半挂)</option>
+              </select>
+            </div>
+            <div class="f-group">
+              <label>出发地 → 目的地</label>
+              <input id="inRoute" value="华南物流园 → 深圳盐田港" />
+            </div>
+            <div class="f-group">
+              <label>替班运费报价（元）</label>
+              <input id="inPrice" type="number" value="880" />
+            </div>
+            <div class="ins-box" onclick="state.hasInsurance=!state.hasInsurance;render();">
+              <div>
+                <div style="font-size:12px;font-weight:700;">🛡️ 单日替班驾乘意外险（80万保额）</div>
+                <div style="font-size:10px;color:#64748B;">平台下单专享，私下交易不生效</div>
+              </div>
+              <div style="font-size:12px;font-weight:700;color:#FF6B00;">${state.hasInsurance ? '✅ 已选(¥15)' : '⬜ 未选'}</div>
+            </div>
+            <button class="btn-orange" onclick="publishOwnerOrder()">
+              托管运费并发布（合计 ¥${Number(document.getElementById('inPrice')?.value || 880) + (state.hasInsurance ? 15 : 0)}）
+            </button>
+          </div>
+          <div class="m-card">
+            <div style="font-size:14px;font-weight:700;margin-bottom:10px;">进行中订单（交接存证与验收）</div>
+            ${state.orders.slice(0, 2).map(o => `
+              <div style="border:1px solid #E2E8F0;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;">
+                <div style="display:flex;justify-content:space-between;font-weight:700;">
+                  <span>${o.title}</span>
+                  <span style="color:#FF6B00;">¥${o.price}</span>
+                </div>
+                <div style="color:#64748B;margin:4px 0;">${o.route}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+                  <span class="tag ${o.status==='done'?'t-green':'t-orange'}">${o.status==='done'?'已验收结算':'待接单/履约中'}</span>
+                  ${o.status!=='done' ? `<button class="btn-outline" onclick="finishByOwner('${o.id}')">确认完工结算</button>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        tabbar.innerHTML = `
+          <div class="tab-item active" onclick="openScreen('owner')"><span>📝</span><span>找替班</span></div>
+          <div class="tab-item" onclick="showToast('已核对4图+10秒交接视频与油量存证')"><span>📹</span><span>验车存证</span></div>
+          <div class="tab-item" onclick="showToast('支持批量申请企业增值税专用发票')"><span>🧾</span><span>开票/我的</span></div>
+        `;
+        return;
+      }
+
+      const filtered = state.orders.filter(o => {
+        if (state.filter === '全部活源') return true;
+        if (state.filter === 'A2半挂' || state.filter === 'B2货车') return o.category === state.filter;
+        return o.scene === state.filter;
+      });
+
+      body.innerHTML = `
+        <div class="listen-banner">
+          <div>
+            <div style="font-size:14px;font-weight:800;">
+              <span style="color:${state.listening ? '#07C160' : '#94A3B8'};">●</span>
+              ${state.listening ? '正在听单中 · 随时抢活' : '已暂停听单'}
+            </div>
+            <div style="font-size:11px;color:#FBBF24;margin-top:3px;">
+              ${state.verified ? '✅ 已完成双证与人脸核验' : '⚠️ 尚未完成双证认证，抢单时将引导30秒核验'}
+            </div>
+          </div>
+          <button class="toggle-pill ${state.listening ? '' : 'off'}" onclick="state.listening=!state.listening;showToast(state.listening?'已开启听单':'已暂停听单');render();">
+            ${state.listening ? '听单中' : '去听单'}
+          </button>
+        </div>
+
+        <div class="voice-bar">
+          <div>🔊 新单自动语音播报</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="btn-outline" style="padding:4px 9px;font-size:11px;" onclick="showToast('语音播报：华南物流园至长沙红星市场，13米高栏半挂替班，一口价950元')">试听播报</button>
+            <span class="tag ${state.voiceOn ? 't-green' : 't-dark'}" style="cursor:pointer;" onclick="state.voiceOn=!state.voiceOn;render();">
+              ${state.voiceOn ? '已开' : '已关'}
+            </span>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          ${['全部活源', 'A2半挂', 'B2货车', '同城短驳', '跨省长途'].map(f => `
+            <div class="f-chip ${state.filter === f ? 'active' : ''}" onclick="state.filter='${f}';render();">${f}</div>
+          `).join('')}
+        </div>
+
+        ${filtered.map(o => `
+          <div class="order-card">
+            <div class="order-top">
+              <div>
+                <div>
+                  <span class="tag t-dark">${o.license}</span>
+                  <span class="tag t-green">平台已全款托管</span>
+                  <span class="tag t-orange">含单日意外险</span>
+                </div>
+                <div class="order-title">${o.title}</div>
+              </div>
+              <div class="price-box">
+                <div class="price-num">¥${o.price}</div>
+                <div class="price-sub">${o.payType}</div>
+              </div>
+            </div>
+            <div class="info-box">
+              <div><strong>📍 ${o.route}</strong></div>
+              <div>🕒 ${o.time}</div>
+              <div>📝 ${o.note}</div>
+            </div>
+            ${o.status === 'open'
+              ? `<button class="btn-orange" onclick="grabOrder('${o.id}')">立即抢单</button>`
+              : o.status === 'working'
+                ? `<button class="btn-green" onclick="uploadProof('${o.id}')">📸 已接单 · 拍摄4图+10秒视频存证</button>`
+                : `<div style="text-align:center;color:#059669;font-weight:700;font-size:13px;padding:8px 0;">✅ 已完工并结算入账</div>`
+            }
+          </div>
+        `).join('')}
+      `;
+
+      tabbar.innerHTML = `
+        <div class="tab-item active" onclick="openScreen('driver')"><span>🔥</span><span>抢单大厅</span></div>
+        <div class="tab-item" onclick="showToast('已完 ${state.completed}/5 单 · 满5单免违章冻结金')"><span>🛣️</span><span>我的行程</span></div>
+        <div class="tab-item" onclick="withdrawNow()"><span>💰</span><span>钱包 ¥${state.wallet}</span></div>
+      `;
+    }
+
+    function grabOrder(id) {
+      if (!state.verified) {
+        state.verified = true;
+        showToast('已完成30秒双证+人脸核验，抢单成功！');
+      } else {
+        showToast('抢单成功！请先完成交接车存证');
+      }
+      const target = state.orders.find(x => x.id === id);
+      if (target) target.status = 'working';
+      render();
+    }
+
+    function uploadProof(id) {
+      const target = state.orders.find(x => x.id === id);
+      if (target) target.status = 'done';
+      state.completed += 1;
+      state.wallet += target ? target.price : 500;
+      render();
+      showToast('4图+10秒存证已上传，运费已结算至钱包！');
+    }
+
+    function finishByOwner(id) {
+      const target = state.orders.find(x => x.id === id);
+      if (target) target.status = 'done';
+      state.completed += 1;
+      state.wallet += target ? target.price : 500;
+      render();
+      showToast('车主已确认完工，运费已秒结至司机钱包！');
+    }
+
+    function publishOwnerOrder() {
+      const truck = document.getElementById('inTruck').value;
+      const route = document.getElementById('inRoute').value;
+      const price = Number(document.getElementById('inPrice').value) || 880;
+      state.orders.unshift({
+        id: 'O' + Date.now(),
+        license: truck.includes('A2') ? 'A2准驾' : 'B2准驾',
+        category: truck.includes('A2') ? 'A2半挂' : 'B2货车',
+        scene: '跨省长途',
+        title: `${truck.split(' ')[0]} · 替班一趟`,
+        route,
+        time: '今日尽快发车 · 平台担保',
+        note: state.hasInsurance ? '已投保80万单日替班驾乘意外险，路桥实报。' : '基础保障，路桥实报。',
+        price,
+        payType: '一口价包干',
+        status: 'open'
+      });
+      render();
+      showToast('发单成功！已推送至司机抢单大厅');
+    }
+
+    function withdrawNow() {
+      if (state.wallet <= 0) {
+        showToast('当前可提现余额为 ¥0');
+        return;
+      }
+      const amt = state.wallet;
+      state.wallet = 0;
+      render();
+      showToast(`¥${amt.toLocaleString()} 已0手续费秒提至微信零钱！`);
+    }
+
+    render();
+  </script>
+</body>
 </html>
